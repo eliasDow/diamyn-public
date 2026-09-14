@@ -9,34 +9,7 @@ export class FileUpload extends LitElement {
   @property({ type: Array }) files: FileUploadType[] = [];
   @state() private collapsed = false;
 
-  private readonly allowedTypes = [
-    "text/plain",
-    "text/csv",
-    "text/tab-separated-values",
-    "application/json",
-    "application/xml",
-    "application/pdf",
-    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-    "application/vnd.ms-excel",
-    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  ];
-
-  private readonly allowedExts = [
-    ".txt",
-    ".md",
-    ".csv",
-    ".tsv",
-    ".json",
-    ".xml",
-    ".pdf",
-    ".docx",
-    ".pptx",
-    ".xls",
-    ".xlsx",
-    ".xlsm",
-    ".xlsb",
-  ];
+  private readonly allowedExts = [".txt", ".md", ".csv", ".pdf", ".xlsx"];
 
   static styles = styles;
 
@@ -175,9 +148,7 @@ export class FileUpload extends LitElement {
 
   private _isValidFile(file: File): boolean {
     const ext = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
-    return (
-      this.allowedTypes.includes(file.type) || this.allowedExts.includes(ext)
-    );
+    return this.allowedExts.includes(ext);
   }
 
   private _getFileIcon(fileName: string): string {

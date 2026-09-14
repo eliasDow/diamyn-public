@@ -16,4 +16,4 @@ A public source repository can be shared for review without granting broad reuse
 
 Start a fresh repository from this directory instead of making the old histories public. Review the staged file list and run the publication check before pushing. The check reports suspect paths and rule names without printing matching values. It is a limited source-tree check, not a credential-history audit or guarantee that no sensitive content exists.
 
-Repository visibility, remotes, publishing, and signing infrastructure are intentionally left to the owner. No public deployment or GitHub visibility change is performed by the cleanup.
+The showcase is published to `eliasDow/diamyn-public` at the owner's request. Publishing source does not deploy the service or restore the retired hosted product.

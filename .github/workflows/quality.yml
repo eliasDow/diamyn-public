@@ -30,6 +30,8 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements.lock.txt
       - run: pip install -r backend/requirements.lock.txt
+      - run: pip install --no-deps -e backend
+      - run: python tools/demo.py
       - run: python tools/check_publication.py
       - run: python -m ruff check . && python -m ruff format --check . && python -m pytest
         working-directory: backend

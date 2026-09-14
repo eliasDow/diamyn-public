@@ -1,0 +1,8 @@
+[
+  {"name":"copy sourced revenue", "value":"120", "evidence":"Revenue 120", "reference":"source", "accepted":true},
+  {"name":"currency display normalization", "value":"$1,200", "evidence":"Revenue 1200", "reference":"source", "accepted":true},
+  {"name":"invented number", "value":"130", "evidence":"Revenue 120", "reference":"source", "accepted":false},
+  {"name":"substring of another number", "value":"12", "evidence":"Revenue 120", "reference":"source", "accepted":false},
+  {"name":"missing reference", "value":"120", "evidence":"Revenue 120", "reference":"missing", "accepted":false},
+  {"name":"known limitation: wrong metric has same value", "value":"120", "evidence":"Expenses 120", "reference":"source", "accepted":true}
+]

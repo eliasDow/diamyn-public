@@ -1,6 +1,18 @@
 {
-  "description": "Synthetic example; these numbers are invented, not customer data.",
-  "table": [["Metric", "Q1"], ["Revenue ($m)", "100"], ["Operating margin", "18%"]],
-  "source": {"id": "demo-report", "page": 3, "revenue_millions": 120},
-  "model_output": {"updates": [{"row": 1, "column": 1, "old_value": "999", "new_value": "120", "citation": "demo-report:page-3"}]}
+  "description": "Synthetic data, not customer information.",
+  "source_csv": "Metric,2025\nRevenue,120\n",
+  "table": [
+    [
+      "Metric",
+      "2025"
+    ],
+    [
+      "Revenue",
+      "100"
+    ],
+    [
+      "Operating margin",
+      "18%"
+    ]
+  ]
 }

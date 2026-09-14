@@ -7,87 +7,6 @@ import { ApiCore } from "./core.js";
 
 export class ConversationsApi {
   /**
-   * Fetch conversations for a user workspace
-   */
-  static async fetchConversations(userWorkspaceId: string) {
-    const response = await ApiCore.baseFetch(
-      `${ENDPOINTS.USER_WORKSPACES}/${userWorkspaceId}/conversations`,
-      {
-        method: "GET",
-      },
-    );
-    return response.json();
-  }
-
-  /**
-   * Create a new conversation in a user workspace
-   */
-  static async createWorkspaceConversation(
-    userWorkspaceId: string,
-    conversationData: any,
-  ) {
-    const response = await ApiCore.baseFetch(
-      `${ENDPOINTS.USER_WORKSPACES}/${userWorkspaceId}/conversations`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(conversationData),
-      },
-    );
-    return response.json();
-  }
-
-  /**
-   * Fetch specific conversation by ID
-   */
-  static async fetchConversationById(
-    userWorkspaceId: string,
-    conversationId: string,
-  ) {
-    const response = await ApiCore.baseFetch(
-      `${ENDPOINTS.USER_WORKSPACES}/${userWorkspaceId}/conversations/${conversationId}`,
-      {
-        method: "GET",
-      },
-    );
-    return response.json();
-  }
-
-  /**
-   * Update conversation
-   */
-  static async updateConversation(
-    userWorkspaceId: string,
-    conversationId: string,
-    conversationData: any,
-  ) {
-    const response = await ApiCore.baseFetch(
-      `${ENDPOINTS.USER_WORKSPACES}/${userWorkspaceId}/conversations/${conversationId}`,
-      {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(conversationData),
-      },
-    );
-    return response.json();
-  }
-
-  /**
-   * Delete conversation
-   */
-  static async deleteConversation(
-    userWorkspaceId: string,
-    conversationId: string,
-  ) {
-    await ApiCore.baseFetch(
-      `${ENDPOINTS.USER_WORKSPACES}/${userWorkspaceId}/conversations/${conversationId}`,
-      {
-        method: "DELETE",
-      },
-    );
-  }
-
-  /**
    * Create conversation with authentication (standalone)
    */
   static async createConversation(
@@ -197,10 +116,3 @@ export class ConversationsApi {
     return response.json();
   }
 }
-
-// Legacy exports for backward compatibility
-export const fetchConversations = ConversationsApi.fetchConversations;
-export const createConversation = ConversationsApi.createWorkspaceConversation;
-export const fetchConversationById = ConversationsApi.fetchConversationById;
-export const updateConversation = ConversationsApi.updateConversation;
-export const deleteConversation = ConversationsApi.deleteConversation;

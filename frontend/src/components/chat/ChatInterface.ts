@@ -283,7 +283,7 @@ export class ChatInterface extends LitElement {
         type="file"
         class="file-input"
         multiple
-        accept=".txt,.md,.csv,.tsv,.json,.xml,.pdf,.docx,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        accept=".txt,.md,.csv,.pdf,.xlsx"
         @change="${this._handleFileInputChange}"
       />
 
@@ -1145,11 +1145,17 @@ export class ChatInterface extends LitElement {
     }
 
     // Generate summary
-    const summary = this._generateSemanticSummary(
-      totalChanges,
-      response.updated_tags?.length || 0,
-      response.text_refinements?.length || 0,
-    );
+    const summary = [
+      this._generateSemanticSummary(
+        totalChanges,
+        response.updated_tags?.length || 0,
+        response.text_refinements?.length || 0,
+      ),
+      ...(response.questions || []),
+      ...(response.warnings || []),
+    ]
+      .filter(Boolean)
+      .join("\n\n");
 
     return {
       summary,
@@ -1180,7 +1186,7 @@ export class ChatInterface extends LitElement {
       const updateText = totalChanges === 1 ? "item" : "items";
 
       summaryParts.push(
-        `Updated ${totalChanges} ${updateText} across ${tagCount} ${tagText} based on your reference files.`,
+        `Proposed changes to ${totalChanges} ${updateText} across ${tagCount} ${tagText} based on your reference files.`,
       );
     }
 

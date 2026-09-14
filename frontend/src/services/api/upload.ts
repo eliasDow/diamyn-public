@@ -71,7 +71,6 @@ export class UploadApi {
               statusText: response.statusText,
               headers: Object.fromEntries(response.headers.entries()),
               errorText,
-              uploadUrl,
               contentType: finalContentType,
               fileSize: file.size,
               fileName: file.name,
@@ -93,7 +92,7 @@ export class UploadApi {
           throw new Error("An unexpected error occurred during file upload");
         }
       },
-      2,
+      0,
       2000,
     ).catch((error) => {
       // Convert to user-friendly error
@@ -107,6 +106,8 @@ export class UploadApi {
    * Complete file upload workflow (generate URL + upload)
    */
   static async uploadFile(file: File): Promise<UploadUrlResponse> {
+    const validation = this.validateFile(file);
+    if (!validation.valid) throw new Error(validation.error);
     // 1. Generate upload URL
     const uploadResponse = await this.generateUploadUrl(file.name, file.type);
 
@@ -126,14 +127,25 @@ export class UploadApi {
    */
   static validateFile(
     file: File,
-    maxSizeMB: number = 100,
+    maxSizeMB: number = 10,
   ): { valid: boolean; error?: string } {
     // Check file size
-    const maxSizeBytes = maxSizeMB * 1024 * 1024;
+    const maxSizeBytes = maxSizeMB * 1_000_000;
     if (file.size > maxSizeBytes) {
       return {
         valid: false,
         error: `File size exceeds ${maxSizeMB}MB limit`,
+      };
+    }
+
+    if (
+      !["txt", "md", "csv", "pdf", "xlsx"].includes(
+        file.name.split(".").pop()?.toLowerCase() || "",
+      )
+    ) {
+      return {
+        valid: false,
+        error: "Use a PDF, XLSX, CSV, TXT, or Markdown source.",
       };
     }
 

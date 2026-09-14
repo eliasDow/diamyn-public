@@ -1,10 +1,7 @@
-# Production Dockerfile for your Python API on GCP Cloud Run
-FROM python:3.11-slim
+FROM python:3.12-slim
 WORKDIR /app
 COPY . .
-ENV PIP_PROGRESS_BAR=off
-RUN pip install --no-cache-dir -r requirements.txt
-
-# Use uvicorn for FastAPI or gunicorn for Flask
-# Change the CMD if you use Flask/gunicorn
-CMD ["gunicorn", "-b", "0.0.0.0:8080", "--timeout", "0", "app:app"]
+RUN pip install --no-cache-dir -r requirements.lock.txt && pip install --no-deps .
+ENV DIAMYN_DATA_DIR=/data
+EXPOSE 8080
+CMD ["gunicorn", "--bind", "0.0.0.0:8080", "--workers", "1", "--threads", "8", "--timeout", "120", "diamyn.app:create_app()"]

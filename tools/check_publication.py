@@ -12,6 +12,7 @@ IGNORED = {
     ".git",
     "node_modules",
     ".venv",
+    ".diamyn-data",
     "__pycache__",
     ".pytest_cache",
     ".ruff_cache",

@@ -35,3 +35,7 @@ users.json
 *.exe
 *.msi
 *.vsto
+
+# Local source documents and proposal records
+.diamyn-data/
+*.egg-info/

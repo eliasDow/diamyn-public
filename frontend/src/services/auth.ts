@@ -6,30 +6,11 @@ import {
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
+  updateProfile,
   User,
   UserCredential,
 } from "firebase/auth";
-import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
-import { auth, db } from "../config/firebase.js";
-
-export interface UserProfile {
-  uid: string;
-  email: string | null;
-  displayName: string | null;
-  photoURL: string | null;
-  createdAt: Date;
-  lastLogin: Date;
-  preferences: {
-    theme: "light" | "dark";
-    language: string;
-  };
-  earlyAccess?: {
-    hasAccess: boolean;
-    accessCode: string | null;
-    grantedAt: Date | null;
-    accessTier: string | null;
-  };
-}
+import { auth } from "../config/firebase.js";
 
 export class AuthService {
   private static instance: AuthService;
@@ -56,8 +37,6 @@ export class AuthService {
       this.currentUser = user;
       if (user) {
         try {
-          await this.ensureUserProfile(user);
-          await this.updateUserLastLogin(user.uid);
           // Set up token refresh interval
           this.setupTokenRefreshInterval();
         } catch (error) {
@@ -123,9 +102,9 @@ export class AuthService {
         password,
       );
 
-      // Ensure profile is created with displayName
+      // Keep the display name in Firebase Authentication.
       if (result.user) {
-        await this.ensureUserProfile(result.user, displayName);
+        await updateProfile(result.user, { displayName });
       }
 
       return result;
@@ -191,103 +170,6 @@ export class AuthService {
   // Notify all auth state listeners
   private notifyAuthStateListeners(user: User | null): void {
     this.authStateListeners.forEach((callback) => callback(user));
-  }
-
-  // Ensure user profile exists in Firestore
-  private async ensureUserProfile(
-    user: User,
-    displayName?: string,
-  ): Promise<void> {
-    try {
-      const userRef = doc(db, "users", user.uid);
-      const userSnap = await getDoc(userRef);
-
-      if (!userSnap.exists()) {
-        // Create new user profile with optional displayName override
-        const userProfile: UserProfile = {
-          uid: user.uid,
-          email: user.email,
-          displayName: displayName || user.displayName,
-          photoURL: user.photoURL,
-          createdAt: new Date(),
-          lastLogin: new Date(),
-          preferences: {
-            theme: "light",
-            language: "en",
-          },
-        };
-
-        await setDoc(userRef, userProfile);
-      }
-    } catch (error) {
-      // Re-throw to be handled by caller
-      throw error;
-    }
-  }
-
-  // Update user's last login time
-  private async updateUserLastLogin(uid: string): Promise<void> {
-    try {
-      const userRef = doc(db, "users", uid);
-      const userSnap = await getDoc(userRef);
-
-      // Only update if document exists (will be created by ensureUserProfile)
-      if (userSnap.exists()) {
-        await updateDoc(userRef, {
-          lastLogin: new Date(),
-        });
-      }
-    } catch (error) {
-      // Log but don't throw - non-critical operation
-    }
-  }
-
-  // Update user profile
-  async updateUserProfile(
-    uid: string,
-    updates: Partial<UserProfile>,
-  ): Promise<void> {
-    try {
-      const userRef = doc(db, "users", uid);
-      const userSnap = await getDoc(userRef);
-
-      if (!userSnap.exists()) {
-        // Create document with updates if it doesn't exist
-        await setDoc(userRef, {
-          uid,
-          email: this.currentUser?.email || null,
-          displayName: updates.displayName || null,
-          photoURL: updates.photoURL || null,
-          createdAt: new Date(),
-          lastLogin: new Date(),
-          preferences: {
-            theme: "light",
-            language: "en",
-          },
-          ...updates,
-        });
-      } else {
-        // Update existing document
-        await updateDoc(userRef, updates);
-      }
-    } catch (error) {
-      throw error;
-    }
-  }
-
-  // Get user profile from Firestore
-  async getUserProfile(uid: string): Promise<UserProfile | null> {
-    try {
-      const userRef = doc(db, "users", uid);
-      const userSnap = await getDoc(userRef);
-
-      if (userSnap.exists()) {
-        return userSnap.data() as UserProfile;
-      }
-      return null;
-    } catch (error) {
-      return null;
-    }
   }
 
   // Early Access methods

@@ -91,6 +91,10 @@ export interface UpdatedTag {
 }
 
 export interface TagChatResponse {
+  proposal_id?: string;
+  revision?: string;
+  questions?: string[];
+  warnings?: string[];
   updated_tags: UpdatedTag[];
   text_refinements: TextRefinement[];
   error?: string;
@@ -98,6 +102,9 @@ export interface TagChatResponse {
 
 export interface ProgressUpdate {
   stage:
+    | "loading_sources"
+    | "generating"
+    | "validating"
     | "starting"
     | "initialization"
     | "mapping"

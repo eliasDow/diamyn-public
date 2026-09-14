@@ -1,76 +1,87 @@
 # Development
 
-## Requirements
+Use Python 3.12 and Node.js 22. The backend runs without a cloud database. The browser task pane still uses Firebase Authentication; the native add-in requires Windows and desktop PowerPoint.
 
-- Python 3.12.
-- Node.js 22 and npm.
-- For native integration: Windows, desktop PowerPoint, Visual Studio with Office/VSTO development tools, and the WebView2 runtime.
-- For live API work: your own Firebase, Google Cloud storage/Firestore configuration, and model-provider credentials. OAuth integrations require your own application registrations.
-
-## Credential-free walkthrough
+## Install and test
 
 From the repository root:
 
 ```sh
-python3 tools/demo.py
-python3 tools/check_publication.py
-```
-
-The demo invokes pure application modules with synthetic data. It requires neither a model call nor PowerPoint.
-
-## Frontend
-
-```sh
+python3.12 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r backend/requirements.lock.txt
+python -m pip install --no-deps -e backend
 cd frontend
 npm ci --ignore-scripts
-cp .env.example .env
-npm run dev
+cd ..
+make check
+python tools/demo.py
 ```
 
-Supply your own Firebase settings in `.env` for authentication. The dev server uses `http://localhost:3000`; API requests default to `http://localhost:8080`. Browser mode provides fallback/demo host behavior and does not grant access to an actual presentation.
+The dependency snapshot includes test tools. To resolve dependencies from the package declarations instead, use `python -m pip install -e './backend[dev]'`. The demo exercises real HTTP handlers, parsing, validation, and SQLite through Flask's test client with a scripted model. Its temporary data is removed on exit. It does not call Gemini or open PowerPoint.
+
+## Run the backend
+
+Copy values from [`backend/.env.example`](../backend/.env.example) into your shell or environment manager. Configuration is read from environment variables; the backend does not implicitly load a `.env` file.
+
+For a local API-only session:
 
 ```sh
-npm run typecheck
-npm run test:run
-npm run format:check
-npm run build
+export DIAMYN_AUTH_MODE=development
+export DIAMYN_DEV_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+export GEMINI_API_KEY='your-provider-key'
+export GEMINI_MODEL='a-model-available-in-your-account'
+flask --app 'diamyn.app:create_app()' run --port 8080
 ```
 
-Production output is in `frontend/dist/ppt`, using `/ppt/` as its asset base. `npm run build:dev` uses the development base. The Office.js script in the HTML entry points loads from Microsoft's hosted library.
+Send `Authorization: Bearer $DIAMYN_DEV_TOKEN`. Development authentication uses one local owner; it is not a user-account system. The default mode is Firebase: configure application default credentials and send a valid Firebase ID token. Missing credentials never grant anonymous access. Without a model key, source/workspace operations still work and proposal generation returns an unavailable error.
 
-## Backend
+Data defaults to `.diamyn-data/`, which Git ignores. Set `DIAMYN_DATA_DIR` for another location. Back up the SQLite database if you need to retain uploaded evidence or proposals.
+
+## API
+
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /sources` | Upload a multipart `file`; returns immutable passages and a source ID |
+| `GET /sources/:id` | Read your extracted source |
+| `POST /proposals` | Generate and save a validated proposal |
+| `POST /proposals?stream=true` | Same workflow with SSE progress and a terminal result |
+| `GET /proposals/:id` | Read your saved proposal |
+| `/userWorkspaces/...` | Task-pane workspace, file-link, tag, and conversation associations |
+| `/conversations/...` | Conversation and message persistence |
+
+`POST /proposals` accepts:
+
+```json
+{
+  "presentation_id": "deck-1",
+  "revision": "snapshot-1",
+  "instruction": "Update revenue from the attached source.",
+  "source_ids": ["source-id-returned-by-upload"],
+  "shapes": [{
+    "slide_id": 256,
+    "shape_id": 2,
+    "kind": "table",
+    "cells": [["Metric", "2025"], ["Revenue", "100"]]
+  }]
+}
+```
+
+A shape may include `source_ids` to restrict it to a subset of the request's sources. Responses contain cell/text edits, authoritative old values from the request snapshot, source references, questions, and review warnings. Source IDs and proposal IDs are scoped to the authenticated owner.
+
+The task pane's `/tag-chat`, `/tag-chat/stream`, `/autocomplete`, `/text-refine`, and two-step upload routes are compatibility adapters. They do not select alternate generation engines. For follow-up questions, send a new request with the selected shapes, sources, and answer in the instruction; the old continuation cache is retired.
+
+## Frontend and native host
+
+Copy [`frontend/.env.example`](../frontend/.env.example) to `frontend/.env`, supply your Firebase web-app configuration, and set the API URL to this backend. Run `npm run dev` in `frontend/`. Browser and Office.js adapters have fewer capabilities than the Windows COM host.
+
+Build the C# solution in [`addin/`](../addin/) on Windows with the VSTO and WebView2 prerequisites installed. Configure the allowed task-pane origin as described in the add-in source. Verify selecting shapes, reviewing proposals, and applying table/chart/text changes in desktop PowerPoint. No native build or COM verification was performed on macOS.
+
+## Container
 
 ```sh
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r backend/requirements.lock.txt
-cd backend
-cp .env.example .env
-python -m pytest
-python -m ruff check .
-python -m ruff format --check .
+docker build -t diamyn-api backend
+docker run --rm -p 8080:8080 --env-file backend.env -v diamyn-data:/data diamyn-api
 ```
 
-`requirements.lock.txt` records the exact runtime and test dependency versions checked for this snapshot. The shorter requirements files describe direct dependencies for future updates.
-
-Run pytest from `backend/` so its configuration and import roots apply. Tests use mocks and explicit local test credentials; they do not validate a live provider or cloud account. Some historical integration cases remain skipped and report their reasons.
-
-For a configured local API:
-
-```sh
-flask --app app run --port 8080
-```
-
-Normal requests use Firebase Bearer authentication. `ENVIRONMENT=ephemeral` additionally permits configured Basic credentials for legacy testing; it does not permit anonymous requests. Do not use that setting for a public service. Credentials and provider configuration belong in ignored environment files, not source.
-
-## Windows host
-
-Restore the NuGet packages from `addin/packages.config`, then open `addin/DiamynPowerPointAddIn.csproj` in Visual Studio. Start the frontend on the same Windows machine, set `DIAMYN_APP_URL=http://localhost:3000`, and start PowerPoint through the VSTO project. HTTPS is required for non-loopback application URLs.
-
-Signing keys and installers are intentionally absent. Manifest signing is disabled when no `ManifestKeyFile` is supplied; distribution requires your own signing configuration. Host source changes need a Windows build and manual integration pass: select shapes, inspect content, request a proposal, apply to the intended target, revert where supported, and exercise simultaneous requests and a closed presentation.
-
-The macOS cleanup validates TypeScript, Python, and protocol behavior with test doubles. It does not compile VSTO or exercise COM.
-
-## Quality commands
-
-With the Python virtual environment active and frontend dependencies installed, run `make check` at the root. `make format` applies Prettier and Ruff. GitHub Actions repeats frontend and backend checks; it does not deploy the product.
+The image uses one Gunicorn process with eight request threads and up to four proposal workers by default. Upload reservations and jobs are in-process; do not increase Gunicorn workers without replacing those components with shared state. Jobs are not durable across restarts. The Dockerfile is provided for local packaging; this rewrite was not deployed to a hosted service.

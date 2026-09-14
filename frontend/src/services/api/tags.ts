@@ -163,17 +163,3 @@ export async function unlinkFilesFromTag(
   );
   return response.json();
 }
-
-export async function reorderTags(userWorkspaceId: string, tagOrder: string[]) {
-  // POST /userWorkspaces/:id/tags/reorder
-  const response = await ApiCore.authenticatedFetch(
-    `${ENDPOINTS.USER_WORKSPACES}/${userWorkspaceId}/tags/reorder`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tagOrder }),
-    },
-  );
-  return response.json();
-}
-export {};

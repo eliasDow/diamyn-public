@@ -14,7 +14,7 @@ Imagine a quarterly presentation whose revenue table still says `$100m`. A newly
 - Leave the unsupported margin figure alone.
 - Let the user inspect the proposal before writing to the slide.
 
-The [synthetic example](../examples/quarterly-update.json) makes this behavior inspectable without a cloud account. The [demo](../tools/demo.py) uses the same transformation module as the application. It intentionally includes a wrong model-supplied old value to demonstrate why document state belongs outside the model's authority.
+The [synthetic example](../examples/quarterly-update.json) makes this behavior inspectable without a cloud account. The [demo](../tools/demo.py) exercises the upload and proposal APIs with a scripted model. Original values are read from the selected table; model output that tries to supply its own old value is rejected.
 
 ## What the implementation contains
 
@@ -24,7 +24,7 @@ This is a product archive, not a claim that every pathway is production-ready to
 
 ## The product decisions expressed in code
 
-**Context is selected.** Tags link a request to a subset of slide content and supporting files. That is easier to inspect than an opaque whole-deck request, although the backend still contains several generations of extraction and update strategies.
+**Context is selected.** Tags link a request to a subset of slide content and supporting files. That is easier to inspect than an opaque whole-deck request; the backend routes these requests through one proposal workflow.
 
 **The proposal is visible.** Table rendering distinguishes the original cell from the proposed value. This provides a review surface for errors in extraction, period matching, units, or model reasoning.
 

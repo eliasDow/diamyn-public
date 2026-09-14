@@ -2,95 +2,85 @@
 
 # Diamyn
 
-Diamyn is a PowerPoint add-in for updating financial presentations from documents and spreadsheets. Select a table, chart, or text box, attach the relevant source files, and ask for an update. The add-in shows the proposed changes and source references before you apply them to the slide.
+Diamyn is a PowerPoint add-in for updating financial presentations from source documents and spreadsheets. Select a table, chart, or text box, attach its supporting files, and ask for an update. Review the original values, proposed changes, and source references before applying them.
 
-The hosted product is retired. This repository contains the Python backend, TypeScript frontend, Windows add-in, and tests.
+The hosted product is retired. This repository contains the task pane, Windows add-in, and a rewritten backend that runs with local SQLite storage.
 
 ## How it works
 
-Tags connect slide shapes to their supporting files. The backend reads those files and uses Gemini or OpenRouter to propose changes. The task pane displays the results, including the original and proposed cell values. Applying an edit sends a request to the PowerPoint host through a platform adapter.
-
-The model doesn't supply the original values shown in the comparison: those come from the selected table. Missing source references stay empty, and incomplete JSON responses are rejected.
-
-## Architecture
+Tags connect slide shapes to their source files. The backend extracts addressable passages, asks Gemini for candidate edits, and validates the complete batch. It takes original values from the selected shapes, checks source references, and saves a proposal for review. The model cannot apply changes to PowerPoint.
 
 ```mermaid
 flowchart TB
-  subgraph Desktop[Windows PowerPoint]
+  subgraph PowerPoint[Windows PowerPoint]
     UI[Lit task pane]
     Bridge[C# / WebView2 bridge]
     Deck[PowerPoint COM objects]
-    UI <-->|Read shapes / apply edits| Bridge
+    UI <-->|Read shapes / apply reviewed edits| Bridge
     Bridge <--> Deck
   end
-
-  subgraph Backend[Python backend]
-    API[Flask API]
-    Processing[Tag and shape processing]
-    Files[Document and spreadsheet parsing]
-    API --> Processing
-    Processing <--> Files
+  subgraph Backend[Python / Flask]
+    API[Authenticated API]
+    Sources[CSV / XLSX / PDF / text extraction]
+    Workflow[Generate proposal]
+    Validation[Validate targets, values, and references]
+    Store[(SQLite: sources and proposals)]
+    API --> Sources --> Store
+    API --> Workflow
+    Store --> Workflow
+    Workflow --> Model[Gemini adapter]
+    Model --> Validation --> Store
   end
-
-  UI -->|Tags, files, and instructions| API
-  API -->|Progress and proposals over SSE| UI
-  Files <--> Storage[Google Cloud Storage]
-  Processing <--> Models[Gemini / OpenRouter]
+  UI -->|Shapes, source IDs, instruction| API
+  API -->|Proposal and SSE progress| UI
 ```
 
-This shows the Windows integration. The frontend also has Office.js and browser adapters, with a smaller set of host capabilities. [Architecture and code tour](docs/ARCHITECTURE.md) covers the modules and their boundaries in more detail.
+## Read the code
 
-## Repository
-
-| Directory | Contents |
+| Start here | Responsibility |
 | --- | --- |
-| [`frontend/`](frontend/) | Lit components, application state, API client, and PowerPoint adapters |
-| [`backend/`](backend/) | Flask routes, file processing, prompts, and proposal generation |
-| [`addin/`](addin/) | C# VSTO add-in, WebView2 bridge, and PowerPoint COM services |
-| [`examples/`](examples/) | Synthetic input for the demo |
-| [`tools/`](tools/) | Demo runner and source publication checks |
+| [`proposals/models.py`](backend/src/diamyn/proposals/models.py) | Typed requests, candidate edits, and saved proposals |
+| [`proposals/generate.py`](backend/src/diamyn/proposals/generate.py) | The complete generation workflow |
+| [`proposals/validation.py`](backend/src/diamyn/proposals/validation.py) | Shape scope, source references, dimensions, and original values |
+| [`sources/`](backend/src/diamyn/sources/) | Versioned source extraction and evidence selection |
+| [`jobs/runner.py`](backend/src/diamyn/jobs/runner.py) | Bounded execution and streaming |
+| [`frontend/`](frontend/) | Lit task pane, review UI, and host adapters |
+| [`addin/`](addin/) | Windows VSTO add-in and PowerPoint COM integration |
 
-A few useful places to start reading:
-
-- [Suggestion transformations](backend/services/tag_processing/suggestions.py) build the table comparison from proposed edits and existing values.
-- [TagService](backend/services/tag_service.py) coordinates processing for tables, charts, and text.
-- [Streaming worker](backend/services/streaming.py) sends progress through a bounded queue and keeps the final result separately.
-- [Office service](frontend/src/services/unified-office-service.ts) selects the host adapter.
-- [COM bridge](frontend/src/services/adapters/com-bridge.ts) matches responses to request IDs and handles timeouts.
+[Architecture and migration notes](docs/ARCHITECTURE.md) explain the module boundaries and what replaced the archived backend.
 
 ## Run the example
 
-Requires Python 3.12. No packages or credentials are needed.
+With Python 3.12:
 
 ```sh
-python3 tools/demo.py
+python3.12 -m venv .venv
+. .venv/bin/activate
+pip install -r backend/requirements.lock.txt
+pip install --no-deps -e backend
+python tools/demo.py
 ```
 
-The example proposes a revenue change using synthetic data:
+The example uploads a synthetic CSV, generates a proposal, and retrieves it from SQLite:
 
 ```text
-100 → 120  [demo-report:page-3]
+Revenue: 100 → 120
+Evidence: synthetic-income.csv · Sheet1!R2C2
 ```
 
-It deliberately supplies an incorrect old value of `999` in the model response. The comparison uses `100` from the original table. The example runs the application's parser and transformation code without calling a model or opening PowerPoint.
+It uses the real API, parser, and validator with a scripted model. No cloud credentials or PowerPoint installation are needed. For the frontend, live Gemini calls, and native setup, see [development](docs/DEVELOPMENT.md).
 
-## Development
+## Tests and limits
 
-See [local setup](docs/DEVELOPMENT.md) for dependencies, configuration, and Windows prerequisites. After installing the dependencies:
+`make check` runs backend tests and formatting, TypeScript checks, frontend tests and build, and a source publication scan. Tests cover source ownership, malformed model output, invalid edit targets, citations, streaming, cancellation, and the existing frontend behavior. [Validation examples](backend/evals/cases.json) include a known semantic failure: a cited number can belong to the wrong metric.
 
-```sh
-make check
-```
-
-This runs TypeScript checks, Vitest, pytest, Ruff, Prettier, the frontend build, and the source publication scan. GitHub Actions runs the frontend and backend checks on pushes and pull requests.
-
-Live use requires your own Firebase, Google Cloud, and model-provider configuration. The native add-in requires Windows and desktop PowerPoint. The cleanup was tested on macOS with mocked cloud and host integrations; native COM behavior still needs a Windows verification pass.
+This backend uses a fixed generation workflow. It does not claim autonomous agent behavior or verified financial accuracy. It supports cell edits, appended rows/columns, and text replacement; it does not perform OCR, recalculate spreadsheets, or import cloud-drive links. Native PowerPoint application still requires verification on Windows, including checks for edits made after a proposal was generated.
 
 ## Background
 
 - [Product notes](docs/PRODUCT.md)
-- [LLM behavior and limitations](docs/LLM-DESIGN.md)
-- [Cleanup and test results](docs/WORKLOG.md)
+- [Model behavior and limitations](docs/LLM-DESIGN.md)
+- [Rewrite and verification notes](docs/WORKLOG.md)
 - [Source provenance and licensing](docs/PROVENANCE.md)
 
 No repository-wide open-source license has been selected. See the provenance notes for the original licensing context.

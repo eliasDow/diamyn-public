@@ -17,10 +17,13 @@
     "Enabled strict TypeScript production builds; removed unused code, verbose logs, and unused dependencies; formatted Python and TypeScript.",
     "Enforced authenticated user storage namespaces and consistent upload URLs; removed anonymous test-environment access.",
     "Updated vulnerable dependencies, recorded a backend dependency snapshot, and added quality CI.",
-    "Added a synthetic runnable example, product story, architecture tour, LLM design notes, setup, provenance, and SVG artwork."
+    "Added a synthetic runnable example, product story, architecture tour, LLM design notes, setup, provenance, and SVG artwork.",
+    "Replaced the archived Python backend with one typed proposal workflow, local SQLite storage, immutable source passages, strict validation, and bounded SSE execution.",
+    "Removed competing generation engines, retired cloud-drive/admin/access-code services, and implementation-specific tests; added end-to-end API regression tests and deterministic validation cases.",
+    "Retained active task-pane wire contracts through adapters and removed direct Firestore profile writes."
   ],
   "layout": {
-    "backend": "fin-sum/api",
+    "backend": "Rewritten backend; originally fin-sum/api",
     "frontend": "diamyn-powerpoint",
     "addin": "fin-sum/redo-com/DiamynPowerPointAddIn"
   }

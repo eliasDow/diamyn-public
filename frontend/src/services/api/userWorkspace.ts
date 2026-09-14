@@ -20,23 +20,6 @@ export async function fetchOrCreateUserWorkspace(
   return response.json();
 }
 
-export async function updateUserWorkspaceContent(
-  userWorkspaceId: string,
-  content: any,
-) {
-  // PUT /userWorkspaces/:id/content
-  const response = await ApiCore.authenticatedFetch(
-    `${ENDPOINTS.USER_WORKSPACES}/${userWorkspaceId}/content`,
-    {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ content }),
-    },
-  );
-  if (!response.ok) throw new Error("Failed to update UserWorkspace content");
-  return response.json();
-}
-
 export async function addConversationToUserWorkspace(
   userWorkspaceId: string,
   conversationId: string,

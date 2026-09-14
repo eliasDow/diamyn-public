@@ -1,42 +1,28 @@
-# Cleanup and verification record
+# Backend rewrite and verification
 
-Verified on 2026-09-06 using Node.js 22 and Python 3.12 on macOS.
+Verified on 2026-09-13 with Python 3.12 and Node.js 22 on macOS.
 
-## Outcome
+The backend now has one typed proposal workflow, immutable extracted source versions, local SQLite storage, and bounded streaming. The old tag coordinator, competing generation engines, cloud file-service variants, admin/access-code routes, and cloud-drive integrations were removed. Original repositories outside this showcase were left unchanged.
 
-A curated source archive with substantial code refactoring, a product and engineering walkthrough, a synthetic runnable example, reproducible dependency snapshots, and CI. The original repositories were left unchanged. This directory is initialized as a fresh Git repository, with files staged for review and no commit or remote configured. See [SOURCE-MANIFEST.json](../SOURCE-MANIFEST.json) for provenance and major modifications.
-
-## Validation
+The frontend's active upload, workspace, tag, conversation, autocomplete, and text-refinement contracts are retained through adapters. Direct Firestore profile writes and unused API wrappers were removed. The source picker reflects the supported formats. The README and architecture diagram describe the replacement implementation.
 
 | Check | Result |
 | --- | --- |
-| Root `make check` | Passed |
-| Strict TypeScript | Passed; production build includes it |
+| Backend tests in a clean dependency environment | 67 passed |
 | Frontend tests | 219 passed across 20 files |
-| Backend tests in a fresh virtual environment | 403 passed, 7 historical cases skipped |
-| Prettier | Passed |
-| Ruff lint and formatting | Passed |
+| Strict TypeScript | Passed |
+| Ruff and Prettier | Passed |
 | Production frontend build | Passed |
-| Python dependency consistency | No broken requirements |
-| npm dependency audit after updates | No known vulnerabilities reported |
-| pip-audit of pinned backend dependencies | No known vulnerabilities reported |
+| Installed Python dependency consistency | No broken requirements |
+| Synthetic API demo | Upload, generate, validate, persist, and retrieve passed |
+| Gunicorn application configuration | Passed |
+| Local documentation links | All targets exist |
 | Source publication scan | No findings |
-| Local documentation links | No broken links |
-| C# project source/resource references | No missing included files |
-| Showcase artwork | Inspected in the browser |
 
-The test suites use mocks for providers, cloud services, and host operations. Passing tests do not establish live extraction accuracy or native PowerPoint correctness. CI is supplied but has not been run on GitHub as part of this local work.
+Backend tests run the actual parsers, SQLite store, request handlers, and validator. Gemini is replaced by a scripted model for workflow tests; a separate transport test exercises the installed SDK's request serialization without a network call. Validation cases include a known limitation where a cited number belongs to the wrong metric.
 
-## Remaining archive limitations
+The retired backend's 403-test suite primarily exercised removed modules and was replaced by tests of the new contracts. Test counts do not imply equivalent feature coverage: cloud-drive import, access-code administration, legacy continuation state, and the old update engines are intentionally absent.
 
-- VSTO compilation and COM apply/revert behavior require Windows with PowerPoint. They were not executed on macOS.
-- Live Firebase, Google Cloud, OAuth, and provider flows require the owner's infrastructure and credentials.
-- The production build reports a large shared bundle; lazy loading and further UI decomposition remain potential performance work.
-- The backend suite reports legacy `datetime.utcnow()` deprecations. They do not fail these checks; timestamp migration should preserve compatibility with existing stored dates.
-- Seven pre-existing cases remain skipped with reasons in their decorators. The five route authorization tests previously skipped due to anonymous test access now run and pass.
-- Model proposals and source labels still require human review. The application is not presented as an autonomous PowerPoint agent.
-- No public deployment, repository visibility change, or new license grant was made.
+The native Windows add-in was not compiled or exercised on macOS. Live Firebase authentication, Gemini output quality, PowerPoint application, and Docker execution were not verified. The frontend build still reports a large shared bundle. Source references require review, and the input revision is not a complete host-side stale-edit check.
 
-## Notable fixes
-
-The cleanup removed a TypeScript build bypass, stale APIs and unused code, duplicate transport logic, uncorrelated native responses, truncated-JSON repair, fabricated default citations, whole-job retries after async failure, anonymous test-environment access, cross-user storage reads, inconsistent upload paths, old hosted-app fallbacks, unused dependencies, and verbose content logging. Regression tests cover the new boundaries and transformations.
+This change publishes source; it does not deploy a hosted product. No autonomous agent loop or repository-wide license grant was added.

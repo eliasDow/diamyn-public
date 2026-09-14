@@ -1,32 +1,92 @@
-"""Run the real proposal transformation on synthetic data without cloud credentials."""
+"""Run the real upload/proposal API with synthetic evidence and a scripted model."""
 
+import io
 import json
-import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "backend"))
-from services.model_output import parse_json_object
-from services.tag_processing.suggestions import convert_table_updates_to_suggestions
+from diamyn.app import create_app
+from diamyn.config import Settings
+
+
+class ExampleModel:
+    """Deterministic fixture, not a claim about live model accuracy."""
+
+    def generate(self, *, instruction: str, context: str, schema: dict) -> str:
+        data = json.loads(context)
+        evidence_id = next(
+            key for key, item in data["evidence"].items() if item["text"] == "120"
+        )
+        return json.dumps(
+            {
+                "edits": [
+                    {
+                        "kind": "cell",
+                        "slide_id": 256,
+                        "shape_id": 2,
+                        "row": 1,
+                        "column": 1,
+                        "replacement": {"value": "120", "evidence_ids": [evidence_id]},
+                    }
+                ]
+            }
+        )
 
 
 def main():
-    example = json.loads((ROOT / "examples/quarterly-update.json").read_text())
-    proposal = parse_json_object(json.dumps(example["model_output"]))
-    grid = convert_table_updates_to_suggestions(
-        updates=proposal["updates"],
-        new_columns=[],
-        table_2d=example["table"],
+    fixture = json.loads(
+        (
+            Path(__file__).resolve().parents[1] / "examples/quarterly-update.json"
+        ).read_text()
     )
-    print("Diamyn · synthetic proposal review (no model call or PowerPoint write)\n")
-    for row in grid:
-        for item in row:
-            if item["value"] != item["oldValue"]:
-                print(f"{item['oldValue']} → {item['value']}  [{item['citation']}]")
-    print(
-        "\nThe model claimed an old value of 999. The selected table correctly supplied 100."
-    )
-    print("Operating margin stays unchanged because no supporting update was supplied.")
+    with TemporaryDirectory(prefix="diamyn-demo-") as directory:
+        settings = Settings(
+            data_dir=Path(directory),
+            auth_mode="development",
+            dev_token="synthetic-demo-token-32-characters",
+        )
+        app = create_app(settings, model=ExampleModel())
+        client = app.test_client()
+        client.environ_base["HTTP_AUTHORIZATION"] = "Bearer " + settings.dev_token
+        source = client.post(
+            "/sources",
+            data={
+                "file": (
+                    io.BytesIO(fixture["source_csv"].encode()),
+                    "synthetic-income.csv",
+                )
+            },
+        )
+        assert source.status_code == 201, source.json
+        payload = {
+            "presentation_id": "synthetic-deck",
+            "revision": "selected-shapes-v1",
+            "instruction": "Update revenue from the source.",
+            "source_ids": [source.json["id"]],
+            "shapes": [
+                {
+                    "slide_id": 256,
+                    "shape_id": 2,
+                    "kind": "table",
+                    "cells": fixture["table"],
+                }
+            ],
+        }
+        response = client.post("/proposals", json=payload)
+        assert response.status_code == 200, response.json
+        proposal = response.json
+        edit = proposal["cell_edits"][0]
+        reference = proposal["evidence"][edit["evidence_ids"][0]]
+        assert edit["old_value"] == "100" and edit["new_value"] == "120"
+        assert client.get("/proposals/" + proposal["id"]).status_code == 200
+        print(
+            "Synthetic demo: real HTTP handlers, CSV parser, validation, and SQLite storage."
+        )
+        print(f"Revenue: {edit['old_value']} → {edit['new_value']}")
+        print(f"Evidence: {reference['name']} · {reference['location']}")
+        print(
+            "Proposal saved and retrieved. No model API or PowerPoint host was called."
+        )
 
 
 if __name__ == "__main__":
