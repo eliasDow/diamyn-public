@@ -1,61 +1,96 @@
-<p align="center"><img src="docs/assets/diamyn.svg" alt="Diamyn — financial sources to reviewable PowerPoint updates" width="100%"></p>
+<p align="center"><img src="docs/assets/diamyn.svg" alt="Diamyn — financial sources to PowerPoint updates" width="100%"></p>
 
 # Diamyn
 
-**An AI assistant for keeping financial presentations in sync with their source material.**
+Diamyn is a PowerPoint add-in for updating financial presentations from documents and spreadsheets. Select a table, chart, or text box, attach the relevant source files, and ask for an update. The add-in shows the proposed changes and source references before you apply them to the slide.
 
-Diamyn brings document analysis into the PowerPoint workflow: select and tag slide content, link supporting files, request an update, inspect the proposed changes and source references, then apply the edits. The interesting engineering problem is preserving the relationship between evidence, a proposed value, and the exact shape in a presentation.
+The hosted product is retired. This repository contains the Python backend, TypeScript frontend, Windows add-in, and tests.
 
-This is a curated archive of the product and its implementation. The original services are retired. The repository contains the application source, a deterministic example, and tests; it does not include a running hosted product or customer data.
+## How it works
 
-[Product story](docs/PRODUCT.md) · [Architecture & code tour](docs/ARCHITECTURE.md) · [LLM design](docs/LLM-DESIGN.md) · [Local setup](docs/DEVELOPMENT.md) · [Provenance](docs/PROVENANCE.md)
+Tags connect slide shapes to their supporting files. The backend reads those files and uses Gemini or OpenRouter to propose changes. The task pane displays the results, including the original and proposed cell values. Applying an edit sends a request to the PowerPoint host through a platform adapter.
 
-## Try the core idea in 10 seconds
+The model doesn't supply the original values shown in the comparison: those come from the selected table. Missing source references stay empty, and incomplete JSON responses are rejected.
 
-With Python 3.12, no dependencies or credentials required:
+## Architecture
+
+```mermaid
+flowchart TB
+  subgraph Desktop[Windows PowerPoint]
+    UI[Lit task pane]
+    Bridge[C# / WebView2 bridge]
+    Deck[PowerPoint COM objects]
+    UI <-->|Read shapes / apply edits| Bridge
+    Bridge <--> Deck
+  end
+
+  subgraph Backend[Python backend]
+    API[Flask API]
+    Processing[Tag and shape processing]
+    Files[Document and spreadsheet parsing]
+    API --> Processing
+    Processing <--> Files
+  end
+
+  UI -->|Tags, files, and instructions| API
+  API -->|Progress and proposals over SSE| UI
+  Files <--> Storage[Google Cloud Storage]
+  Processing <--> Models[Gemini / OpenRouter]
+```
+
+This shows the Windows integration. The frontend also has Office.js and browser adapters, with a smaller set of host capabilities. [Architecture and code tour](docs/ARCHITECTURE.md) covers the modules and their boundaries in more detail.
+
+## Repository
+
+| Directory | Contents |
+| --- | --- |
+| [`frontend/`](frontend/) | Lit components, application state, API client, and PowerPoint adapters |
+| [`backend/`](backend/) | Flask routes, file processing, prompts, and proposal generation |
+| [`addin/`](addin/) | C# VSTO add-in, WebView2 bridge, and PowerPoint COM services |
+| [`examples/`](examples/) | Synthetic input for the demo |
+| [`tools/`](tools/) | Demo runner and source publication checks |
+
+A few useful places to start reading:
+
+- [Suggestion transformations](backend/services/tag_processing/suggestions.py) build the table comparison from proposed edits and existing values.
+- [TagService](backend/services/tag_service.py) coordinates processing for tables, charts, and text.
+- [Streaming worker](backend/services/streaming.py) sends progress through a bounded queue and keeps the final result separately.
+- [Office service](frontend/src/services/unified-office-service.ts) selects the host adapter.
+- [COM bridge](frontend/src/services/adapters/com-bridge.ts) matches responses to request IDs and handles timeouts.
+
+## Run the example
+
+Requires Python 3.12. No packages or credentials are needed.
 
 ```sh
 python3 tools/demo.py
 ```
 
+The example proposes a revenue change using synthetic data:
+
 ```text
 100 → 120  [demo-report:page-3]
 ```
 
-The example deliberately gives the proposal an incorrect `old_value` of `999`. The review grid takes `100` from the selected table instead. Operating margin remains unchanged. This exercises the real parser and transformation code using explicitly synthetic input; it does not call a model or write to PowerPoint.
+It deliberately supplies an incorrect old value of `999` in the model response. The comparison uses `100` from the original table. The example runs the application's parser and transformation code without calling a model or opening PowerPoint.
 
-## The workflow
+## Development
 
-1. **Select context.** Tag the relevant slide shapes rather than sending an undifferentiated deck.
-2. **Attach evidence.** Link supporting documents or spreadsheet data to that context.
-3. **Request an update.** The backend extracts content and orchestrates model-assisted table, chart, and text processing.
-4. **Review the proposal.** Inspect old and proposed values, text refinements, and source references.
-5. **Apply deliberately.** The frontend calls the host adapter to update the target PowerPoint content.
+See [local setup](docs/DEVELOPMENT.md) for dependencies, configuration, and Windows prerequisites. After installing the dependencies:
 
-## Inside the repository
+```sh
+make check
+```
 
-| Directory | Responsibility | Useful starting point |
-| --- | --- | --- |
-| `frontend/` | Lit UI, state, authentication, streaming, host adapters | [UnifiedOfficeService](frontend/src/services/unified-office-service.ts) |
-| `backend/` | Flask API, document processing, model orchestration | [TagService](backend/services/tag_service.py) |
-| `addin/` | Windows VSTO host, WebView2 bridge, PowerPoint COM operations | [DiamynTaskPane](addin/DiamynTaskPane.cs) |
-| `examples/` | Small synthetic inputs | [Quarterly update](examples/quarterly-update.json) |
-| `tools/` | Credential-free demo and publication checks | [Demo](tools/demo.py) |
+This runs TypeScript checks, Vitest, pytest, Ruff, Prettier, the frontend build, and the source publication scan. GitHub Actions runs the frontend and backend checks on pushes and pull requests.
 
-## Engineering worth exploring
+Live use requires your own Firebase, Google Cloud, and model-provider configuration. The native add-in requires Windows and desktop PowerPoint. The cleanup was tested on macOS with mocked cloud and host integrations; native COM behavior still needs a Windows verification pass.
 
-- **Separate orchestration from transformations.** Prompt builders and suggestion grids live in small modules; the grid functions run without a provider or database.
-- **Keep the document authoritative.** Existing cell values come from the selected table. Proposed source references remain optional; missing references are not fabricated.
-- **Reject incomplete model output.** The JSON boundary rejects truncation, duplicate keys, non-finite numbers, excessive size, and excessive nesting.
-- **Make host requests correlatable.** Each WebView2 request has an ID. Responses must match both that ID and the expected operation, with cleanup on failure and timeout.
-- **Bound background work.** Streaming uses a limited worker pool and progress queue. Slow clients cannot block workers, and terminal results have a separate delivery path.
-- **Render untrusted content safely.** Table values are escaped and rich output is sanitized before entering the DOM.
-- **Make correctness repeatable.** The frontend build includes strict TypeScript checks. Vitest, pytest, Ruff, Prettier, and CI cover the maintained source.
+## Background
 
-## Running and contributing
+- [Product notes](docs/PRODUCT.md)
+- [LLM behavior and limitations](docs/LLM-DESIGN.md)
+- [Cleanup and test results](docs/WORKLOG.md)
+- [Source provenance and licensing](docs/PROVENANCE.md)
 
-See [development setup](docs/DEVELOPMENT.md) for frontend, API, and Windows host prerequisites. Once dependencies are installed, `make check` runs the local quality checks. The browser fallback supports exploration but does not provide the Windows host's complete PowerPoint capabilities.
-
-This archive is source for study and portfolio review. Windows COM behavior and live cloud/provider integrations require their own environments and have not been verified by the macOS cleanup checks. Source references aid review; their presence alone does not prove a number is correct.
-
-Licensing remains an owner decision. See [provenance and publication notes](docs/PROVENANCE.md) before redistributing or choosing an open-source license.
+No repository-wide open-source license has been selected. See the provenance notes for the original licensing context.
