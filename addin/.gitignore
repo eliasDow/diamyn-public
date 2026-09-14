@@ -1,0 +1,44 @@
+# Build and publish outputs
+bin/
+obj/
+*.user
+*.suo
+packages/
+.vs/
+
+# ClickOnce files
+*.application
+*.manifest
+*.deploy
+setup.exe
+publish/
+app.publish/
+
+# Certificate and key files (NEVER commit these!)
+*.pfx
+*.p12
+*.key
+*.pem
+certificate-info.txt
+*.crt
+!certs/digicert/*.crt
+!certs/digicert/certificate-chain.pem
+
+# Temporary build certificates
+temp-build-cert.pfx
+
+# jsign tool
+tools/jsign-*.jar
+
+# Temporary files
+*.tmp
+*.temp
+test-signing.*
+
+# Windows specific
+Thumbs.db
+Desktop.ini
+
+# Visual Studio
+*.cache
+*.log

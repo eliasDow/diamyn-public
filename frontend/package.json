@@ -1,0 +1,44 @@
+{
+  "name": "diamyn-powerpoint",
+  "version": "1.0.0",
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build:windows": "npm run build",
+    "build": "tsc --noEmit && vite build",
+    "build:dev": "tsc --noEmit && vite build --mode development",
+    "preview": "vite preview",
+    "test": "vitest",
+    "test:ui": "vitest --ui",
+    "test:coverage": "vitest --coverage",
+    "typecheck": "tsc --noEmit",
+    "test:run": "vitest run",
+    "format": "prettier --write src *.ts *.json",
+    "format:check": "prettier --check src *.ts *.json"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "devDependencies": {
+    "@types/node": "^24.0.10",
+    "@types/office-js": "^1.0.514",
+    "@vitejs/plugin-legacy": "^6.1.1",
+    "@vitest/coverage-v8": "5.0.0",
+    "@vitest/ui": "5.0.0",
+    "jsdom": "^25.0.1",
+    "lit": "^3.3.0",
+    "prettier": "3.6.2",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "5.0.0"
+  },
+  "dependencies": {
+    "diff": "^8.0.2",
+    "dompurify": "3.4.15",
+    "firebase": "12.18.0",
+    "nanostores": "^1.0.1"
+  },
+  "private": true
+}

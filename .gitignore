@@ -1,0 +1,37 @@
+# Local dependencies and generated output
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+dist/
+coverage/
+[Bb]in/
+[Oo]bj/
+packages/
+.DS_Store
+*.log
+
+# Credentials and workstation state
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+*service-account*.json
+users.json
+.vscode/
+.vs/
+.claude/
+.codex/
+*.user
+*.suo
+
+# Distribution artifacts are built separately
+*.exe
+*.msi
+*.vsto
