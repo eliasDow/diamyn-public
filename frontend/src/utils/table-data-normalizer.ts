@@ -1,6 +1,3 @@
-// ABOUTME: Table data normalization utilities for different COM response formats
-// ABOUTME: Handles different table data structures from COM operations and new API formats
-
 import { TableCell } from "../types/office.js";
 
 export class TableDataNormalizer {

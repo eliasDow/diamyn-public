@@ -2,7 +2,6 @@ import { sanitizeHtml } from "../../utils/safe-html.js";
 import { LitElement, html } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
-import { ENDPOINTS } from "../../constants.js";
 import type { ChatMessage as ChatMessageType } from "../../types.js";
 import { formatFileSize, getFileIcon } from "../../utils/file-utils.js";
 import { styles } from "./ChatMessage.styles.js";
@@ -17,11 +16,6 @@ export class ChatMessage extends LitElement {
   render() {
     const contentText = this.message.content.text;
     const isFileMessage = this.message.type === "file";
-    const hasStreamingDisplay =
-      this.message.content &&
-      typeof this.message.content === "object" &&
-      "streamingDisplay" in this.message.content;
-
     if (isFileMessage && this.message.fileInfo) {
       return this._renderFileMessage();
     }
@@ -31,19 +25,6 @@ export class ChatMessage extends LitElement {
         <div class="avatar">${this.message.role === "user" ? "U" : "AI"}</div>
         <div class="content">
           ${this._renderAttachedTags()}
-          ${hasStreamingDisplay
-            ? html`
-                <div class="streaming-display-container">
-                  <diamyn-streaming-display
-                    .autoScroll=${true}
-                    .events=${(this.message.content as any).streamingEvents ||
-                    []}
-                    .isActive=${(this.message.content as any).streamingActive ||
-                    false}
-                  ></diamyn-streaming-display>
-                </div>
-              `
-            : ""}
           ${contentText
             ? html`
                 <div class="message-content">
@@ -95,10 +76,6 @@ export class ChatMessage extends LitElement {
     const fileInfo = this.message.fileInfo!;
     const fileIcon = getFileIcon(fileInfo.extension);
     const fileSize = formatFileSize(fileInfo.size);
-    const fileDescription = this._getFileDescription(
-      fileInfo.extension,
-      fileInfo.type,
-    );
     const timestamp = this._formatTimestamp(this.message.timestamp);
 
     return html`
@@ -109,19 +86,7 @@ export class ChatMessage extends LitElement {
           <div class="file-message">
             <div class="file-icon">${fileIcon}</div>
             <div class="file-details">
-              ${fileInfo.gcsUrl
-                ? html`
-                    <a
-                      href="${this._getDownloadUrl(fileInfo.gcsUrl)}"
-                      class="file-name"
-                      target="_blank"
-                      download="${fileInfo.name}"
-                      title="Click to download ${fileInfo.name}"
-                    >
-                      ${fileInfo.name}
-                    </a>
-                  `
-                : html` <div class="file-name no-link">${fileInfo.name}</div> `}
+              <div class="file-name">${fileInfo.name}</div>
               <div class="file-meta">
                 <span class="file-size">${fileSize}</span>
                 <span class="file-type">${fileInfo.extension.slice(1)}</span>
@@ -130,9 +95,6 @@ export class ChatMessage extends LitElement {
                   <span>Ready for analysis</span>
                 </div>
               </div>
-              ${fileDescription
-                ? html` <div class="file-preview">${fileDescription}</div> `
-                : ""}
             </div>
           </div>
           ${timestamp
@@ -141,36 +103,6 @@ export class ChatMessage extends LitElement {
         </div>
       </div>
     `;
-  }
-
-  private _getFileDescription(extension: string, _mimeType: string): string {
-    switch (extension.toLowerCase()) {
-      case ".pdf":
-        return "PDF document ready for text extraction and analysis";
-      case ".doc":
-      case ".docx":
-        return "Word document ready for content analysis";
-      case ".xls":
-      case ".xlsx":
-        return "Excel spreadsheet ready for data analysis";
-      case ".ppt":
-      case ".pptx":
-        return "PowerPoint presentation ready for content extraction";
-      case ".csv":
-        return "CSV data file ready for table analysis";
-      case ".tsv":
-        return "Tab-separated values file ready for processing";
-      case ".txt":
-        return "Text file ready for content analysis";
-      case ".json":
-        return "JSON data structure ready for parsing";
-      case ".xml":
-        return "XML document ready for structure analysis";
-      case ".md":
-        return "Markdown document ready for formatting and analysis";
-      default:
-        return "File uploaded and ready for processing";
-    }
   }
 
   private _formatTimestamp(timestamp?: Date): string {
@@ -304,22 +236,5 @@ export class ChatMessage extends LitElement {
         composed: true,
       }),
     );
-  }
-
-  private _getDownloadUrl(gcsUrl: string): string {
-    // Extract file path from GCS URL
-    // GCS URL format: https://storage.googleapis.com/fin-llm/user_id/filename
-    try {
-      const url = new URL(gcsUrl);
-      const path = url.pathname.slice(1); // Remove leading slash
-      const bucketName = path.split("/")[0]; // Should be 'fin-llm'
-      const filePath = path.substring(bucketName.length + 1); // Everything after bucket name
-
-      // Return authenticated download endpoint using constants
-      return `${ENDPOINTS.DOWNLOAD}/${filePath}`;
-    } catch (error) {
-      console.error("Failed to parse GCS URL:", error);
-      return gcsUrl; // Fallback to original URL
-    }
   }
 }

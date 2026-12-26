@@ -1,6 +1,3 @@
-// ABOUTME: Type definitions for Office integration services
-// ABOUTME: Centralized types for COM, Office.js, and browser implementations
-
 export interface TableContext {
   data: string[][];
   llmData?: [string, any][][]; // Inline formatting for LLM context

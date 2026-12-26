@@ -1,6 +1,4 @@
 import { styles } from "./TagModal.styles.js";
-// ABOUTME: Modal component for displaying detailed tag content
-// ABOUTME: Shows tagged PowerPoint selections with tables and text content
 import { LitElement, html } from "lit";
 import { customElement, property } from "lit/decorators.js";
 

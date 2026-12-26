@@ -1,3 +1,4 @@
+import type { Tag as ApiTag, TagContent } from "./api/tag-chat.js";
 import { atom, map } from "nanostores";
 import { getPresentationContext } from "./presentation-context.js";
 import { StorageService } from "./storage.js";
@@ -11,7 +12,8 @@ export interface Tag {
   fileIds: string[];
   created: string;
   updated: string;
-  content?: any;
+  content?: TagContent[];
+  slideMetadata?: ApiTag["slideMetadata"];
   source?: string;
 }
 
@@ -19,6 +21,7 @@ export interface File {
   id: string;
   name: string;
   url: string;
+  gcsUrl?: string;
   extension: string;
   size: number;
   created: string;

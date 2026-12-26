@@ -1,6 +1,4 @@
 import { styles } from "./UserDropdown.styles.js";
-// ABOUTME: User dropdown component with profile info and logout functionality
-// ABOUTME: Compact design for sidebar add-in with avatar, user info, and sign out button
 
 import type { User } from "firebase/auth";
 import { LitElement, html } from "lit";

@@ -1,6 +1,3 @@
-// ABOUTME: Shared utilities for file operations, size formatting, and file type detection
-// ABOUTME: Consolidates duplicate file utility functions from across components
-
 /**
  * Formats file size in human-readable format
  * Standardized implementation used across all components

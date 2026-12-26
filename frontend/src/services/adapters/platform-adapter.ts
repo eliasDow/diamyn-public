@@ -1,6 +1,3 @@
-// ABOUTME: Platform adapter interface defining common operations across all platforms
-// ABOUTME: Provides consistent API regardless of underlying platform (COM, Office.js, Browser)
-
 import {
   InsertionResult,
   PlatformType,
@@ -29,6 +26,8 @@ export interface PlatformAdapter {
     data: string[][],
     preserveFormatting?: boolean,
     shapeId?: number,
+    slideId?: number,
+    slideIndex?: number,
   ): Promise<InsertionResult>;
 
   updateChart?(data: Record<string, unknown>): Promise<InsertionResult>;

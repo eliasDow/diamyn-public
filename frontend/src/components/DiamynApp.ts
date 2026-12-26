@@ -3,7 +3,6 @@ import { LitElement, html, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { auth } from "../config/firebase.js";
 import { fetchOrCreateUserWorkspace } from "../services/api/userWorkspace.js";
-import { FileUploadManager } from "../services/file-upload-manager.service.js";
 import {
   NavigationService,
   type ConversationData,
@@ -58,7 +57,6 @@ export class DiamynApp extends LitElement {
     const session = ++this.session;
     if (this.user && this.user.uid !== user?.uid) {
       this.navigation.clearStoredData();
-      FileUploadManager.getInstance().setWorkspaceId(null);
       resetStore();
     }
     this.user = user;
@@ -80,7 +78,6 @@ export class DiamynApp extends LitElement {
       // Sign-out or a newer sign-in can win the race with the workspace request.
       if (session !== this.session) return;
       loadPersistedStateForWorkspace(workspace.id);
-      FileUploadManager.getInstance().setWorkspaceId(workspace.id);
       this.screen = "ready";
     } catch (error) {
       if (session !== this.session) return;

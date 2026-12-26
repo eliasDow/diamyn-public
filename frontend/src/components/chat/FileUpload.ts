@@ -1,3 +1,4 @@
+import { sourceError } from "../../services/api/upload.js";
 import { LitElement, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { FileUpload as FileUploadType } from "../../types.js";
@@ -8,8 +9,6 @@ import { styles } from "./FileUpload.styles.js";
 export class FileUpload extends LitElement {
   @property({ type: Array }) files: FileUploadType[] = [];
   @state() private collapsed = false;
-
-  private readonly allowedExts = [".txt", ".md", ".csv", ".pdf", ".xlsx"];
 
   static styles = styles;
 
@@ -57,7 +56,9 @@ export class FileUpload extends LitElement {
                         <div class="file-details">
                           <div class="file-name">${file.name}</div>
                           <div class="file-size">
-                            ${formatFileSize(file.size)}
+                            ${file.uploading
+                              ? "Uploading…"
+                              : (file.error ?? formatFileSize(file.size))}
                           </div>
                         </div>
                       </div>
@@ -105,50 +106,25 @@ export class FileUpload extends LitElement {
     );
   }
 
-  addFiles(newFiles: FileList | File[]) {
-    const validFiles: FileUploadType[] = [];
-    const fileArray = Array.from(newFiles);
-
-    for (const file of fileArray) {
-      if (this._isValidFile(file)) {
-        // Check for duplicates
-        const isDuplicate = this.files.some(
-          (f) => f.name === file.name && f.size === file.size,
-        );
-
-        if (!isDuplicate) {
-          validFiles.push({
-            file,
-            name: file.name,
-            size: file.size,
-          });
-        }
-      } else {
+  addFiles(files: FileList | File[]) {
+    const all = [...this.files];
+    for (const file of Array.from(files)) {
+      const message = sourceError(file);
+      if (message) {
         this.dispatchEvent(
-          new CustomEvent("file-error", {
-            detail: { message: `File type not allowed: ${file.name}` },
-            bubbles: true,
-            composed: true,
-          }),
+          new CustomEvent("file-error", { detail: { message } }),
         );
+      } else if (
+        !all.some((item) => item.name === file.name && item.size === file.size)
+      ) {
+        all.push({ file, name: file.name, size: file.size });
       }
     }
-
-    if (validFiles.length > 0) {
-      const allFiles = [...this.files, ...validFiles];
+    if (all.length !== this.files.length) {
       this.dispatchEvent(
-        new CustomEvent("files-changed", {
-          detail: { files: allFiles },
-          bubbles: true,
-          composed: true,
-        }),
+        new CustomEvent("files-changed", { detail: { files: all } }),
       );
     }
-  }
-
-  private _isValidFile(file: File): boolean {
-    const ext = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
-    return this.allowedExts.includes(ext);
   }
 
   private _getFileIcon(fileName: string): string {

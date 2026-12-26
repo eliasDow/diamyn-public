@@ -1,6 +1,4 @@
 import { ComBridge } from "./com-bridge.js";
-// ABOUTME: Windows COM adapter implementation for PowerPoint integration
-// ABOUTME: Handles all COM-specific operations with loading state management
 
 import {
   InsertionResult,
@@ -349,16 +347,7 @@ export class WindowsCOMAdapter implements PlatformAdapter {
     slideId?: number,
     slideIndex?: number,
   ): Promise<InsertionResult> {
-    // If we have current table info, use UPDATE_TABLE, otherwise use INSERT_AT_SELECTION
-    if (this.currentTableInfo) {
-      return await this.updateTable(
-        data,
-        preserveFormatting,
-        undefined,
-        slideId,
-        slideIndex,
-      );
-    } else if (shapeId) {
+    if (shapeId || this.currentTableInfo) {
       return await this.updateTable(
         data,
         preserveFormatting,
@@ -400,7 +389,9 @@ export class WindowsCOMAdapter implements PlatformAdapter {
         slideId: actualSlideId,
         slideIndex: actualSlideIndex,
         updateConfig: {
-          targetTableIndex: this.currentTableInfo?.tableIndex,
+          targetTableIndex: shapeId
+            ? undefined
+            : this.currentTableInfo?.tableIndex,
           shapeId: shapeId,
           preserveFormatting: preserveFormatting,
           resizeStrategy: "auto",
@@ -701,7 +692,7 @@ export class WindowsCOMAdapter implements PlatformAdapter {
 
     const { chartType, series = [], excelData } = chartData;
 
-    // Flatten series data for Firestore
+    // Flatten series data
     const seriesPoints: any[] = [];
     let maxPoints = 0;
 
@@ -719,7 +710,7 @@ export class WindowsCOMAdapter implements PlatformAdapter {
       });
     });
 
-    // Flatten Excel data for Firestore
+    // Flatten Excel data
     const excelCells: any[] = [];
     let maxRows = 0;
     let maxCols = 0;

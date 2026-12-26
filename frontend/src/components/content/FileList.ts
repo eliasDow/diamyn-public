@@ -1,23 +1,12 @@
 import { LitElement, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { isFeatureEnabled } from "../../config/feature-flags.js";
 import { apiService } from "../../services/api-service.js";
-import { FileUploadManager } from "../../services/file-upload-manager.service.js";
 import { appStore, setSelectedFiles } from "../../services/store.js";
 import { formatFileSize } from "../../utils/file-utils.js";
 import { styles } from "./FileList.styles.js";
 
-interface FileItem {
-  id: string;
-  name: string;
-  url: string;
-  extension: string;
-  size: number;
-  created: string;
-  updated: string;
-  replaced?: boolean;
-}
-
+import type { File as FileItem } from "../../services/store.js";
+import { SOURCE_EXTENSIONS } from "../../services/api/upload.js";
 @customElement("diamyn-file-list")
 export class FileList extends LitElement {
   @property({ type: Array }) files: FileItem[] = [];
@@ -28,8 +17,6 @@ export class FileList extends LitElement {
   @property({ type: Boolean }) dragging = false;
   @state() private menuOpenId: string | null = null;
   @state() private deletingFileId: string | null = null;
-
-  private fileUploadManager = FileUploadManager.getInstance();
 
   // Store subscription
   private unsubscribe?: () => void;
@@ -75,7 +62,6 @@ export class FileList extends LitElement {
               />
               <span>${this.selectedFiles.length} selected</span>
               <button @click=${this._bulkDelete}>Delete</button>
-              <button @click=${this._bulkReplace}>Replace</button>
             </div>
           `
         : ""}
@@ -239,12 +225,14 @@ export class FileList extends LitElement {
       <div class="upload-link" @click=${this._triggerUpload}>+ Upload File</div>
       <input
         type="file"
+        accept=${SOURCE_EXTENSIONS}
         id="file-upload-input"
         style="display:none"
         @change=${this._handleFileInput}
       />
       <input
         type="file"
+        accept=${SOURCE_EXTENSIONS}
         id="replace-file-input"
         style="display:none"
         @change=${this._handleReplaceFileInput}
@@ -288,10 +276,6 @@ export class FileList extends LitElement {
         this.userWorkspaceId,
         this.selectedFiles,
       );
-      // Clean up cached hashes for deleted files
-      this.selectedFiles.forEach((fileId) => {
-        this.fileUploadManager.removeByFileId(fileId);
-      });
       setSelectedFiles([]);
       this._showToast("Files deleted successfully", "success");
     } catch (error) {
@@ -300,14 +284,7 @@ export class FileList extends LitElement {
     }
   }
 
-  async _bulkReplace() {
-    // Implement bulk replace logic (could open a modal for file selection)
-    // Placeholder for now
-    alert("Bulk replace not implemented yet");
-  }
-
   _getFileIcon(extension: string) {
-    // Use inline SVGs for professional icons
     switch ((extension || "").toLowerCase()) {
       case ".pdf":
         return html`<svg
@@ -469,64 +446,28 @@ export class FileList extends LitElement {
     if (input) input.click();
   }
 
-  async _handleFileInput(e: Event) {
-    const input = e.target as HTMLInputElement;
-    if (input.files && input.files.length && this.userWorkspaceId) {
+  async _handleFileInput(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const files = Array.from(input.files ?? []);
+    input.value = "";
+    if (!this.userWorkspaceId || !files.length) return;
+    let uploaded = 0;
+    for (const file of files) {
       try {
-        const results = await this.fileUploadManager.processMultipleFiles(
-          input.files,
-          async (file: File) => {
-            return await apiService.uploadFile(this.userWorkspaceId, file);
-          },
-          (_processed, _total, results) => {
-            // Only show duplicate messages if feature is enabled
-            if (isFeatureEnabled("enableDuplicateFileDetection")) {
-              const duplicates = results.filter((r) => r.isDuplicate).length;
-              if (duplicates > 0) {
-                this._showToast(
-                  `${duplicates} duplicate file(s) skipped`,
-                  "info",
-                );
-              }
-            }
-          },
-        );
-
-        // Update file IDs for successful uploads to enable proper cleanup on deletion
-        results.forEach((result) => {
-          if (result.success && result.hash && result.file?.id) {
-            this.fileUploadManager.updateFileId(result.hash, result.file.id);
-          }
-        });
-
-        const successful = results.filter((r) => r.success).length;
-        const duplicates = results.filter((r) => r.isDuplicate).length;
-        const errors = results.filter(
-          (r) => !r.success && !r.isDuplicate,
-        ).length;
-
-        if (successful > 0) {
-          this._showToast(
-            `${successful} file(s) uploaded successfully`,
-            "success",
-          );
-        }
-        // Only show duplicate messages if feature is enabled
-        if (
-          isFeatureEnabled("enableDuplicateFileDetection") &&
-          duplicates > 0
-        ) {
-          this._showToast(`${duplicates} duplicate file(s) skipped`, "info");
-        }
-        if (errors > 0) {
-          this._showToast(`${errors} file(s) failed to upload`, "error");
-        }
-
-        input.value = "";
+        await apiService.uploadFile(this.userWorkspaceId, file);
+        uploaded++;
       } catch (error) {
-        console.error("Failed to process files:", error);
-        this._showToast("Failed to process files. Please try again.", "error");
+        this._showToast(
+          error instanceof Error ? error.message : "Upload failed",
+          "error",
+        );
       }
+    }
+    if (uploaded === files.length) {
+      this._showToast(
+        uploaded === 1 ? "File uploaded" : `${uploaded} files uploaded`,
+        "success",
+      );
     }
   }
 
@@ -552,13 +493,12 @@ export class FileList extends LitElement {
     // Close the dropdown
     this.menuOpenId = null;
 
-    // Trigger file replacement (you can implement this based on your needs)
     const input = this.shadowRoot?.getElementById(
       "replace-file-input",
     ) as HTMLInputElement;
     if (input) {
       // Store the file ID to replace
-      (input as any).dataset.replaceFileId = fileId;
+      input.dataset.replaceFileId = fileId;
       input.click();
     }
   }
@@ -577,7 +517,7 @@ export class FileList extends LitElement {
     const input = e.target as HTMLInputElement;
     if (input.files && input.files.length && this.userWorkspaceId) {
       const file = input.files[0];
-      const replaceFileId = (input as any).dataset.replaceFileId;
+      const replaceFileId = input.dataset.replaceFileId;
 
       if (!replaceFileId) {
         this._showToast("No file selected for replacement", "error");
@@ -606,20 +546,17 @@ export class FileList extends LitElement {
         } else {
           this._showToast("File replaced successfully", "success");
         }
-
-        // Reload content data to ensure UI reflects the file replacement
-        await this._reloadContentData();
       } catch (err) {
         console.error("Failed to replace file:", err);
         this._showToast("Failed to replace file. Please try again.", "error");
       }
 
       input.value = "";
-      (input as any).dataset.replaceFileId = "";
+      input.dataset.replaceFileId = "";
     }
   }
 
-  private _findTagsLinkedToFile(fileId: string): any[] {
+  private _findTagsLinkedToFile(fileId: string) {
     // Get tags from the store that have this file ID in their fileIds array
     const store = appStore.get();
     return store.tags.filter(
@@ -627,21 +564,9 @@ export class FileList extends LitElement {
     );
   }
 
-  private async _reloadContentData(): Promise<void> {
-    try {
-      // Reload content data to ensure UI reflects all changes
-      await apiService.loadContentData(this.userWorkspaceId);
-    } catch (error) {
-      console.error("Failed to reload content data:", error);
-      // Don't show error to user as file replacement was successful
-    }
-  }
-
   private async _deleteFile(fileId: string) {
     try {
       await apiService.deleteFile(this.userWorkspaceId, fileId);
-      // Clean up cached hash for this file
-      this.fileUploadManager.removeByFileId(fileId);
       this._showToast("File deleted successfully", "success");
     } catch (err) {
       console.error("Failed to delete file:", err);
@@ -694,8 +619,6 @@ export class FileList extends LitElement {
     // Second click: actually delete
     try {
       await apiService.deleteFile(this.userWorkspaceId, fileId);
-      // Clean up cached hash for this file
-      this.fileUploadManager.removeByFileId(fileId);
       this.deletingFileId = null;
       this._showToast("File deleted successfully", "success");
       // Remove from selected files if it was selected

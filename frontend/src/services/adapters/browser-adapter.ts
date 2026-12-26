@@ -1,6 +1,3 @@
-// ABOUTME: Browser adapter implementation for fallback functionality
-// ABOUTME: Provides clipboard-based operations when Office integration is not available
-
 import { OFFICE_CONFIG } from "../../config/office.js";
 import {
   InsertionResult,

@@ -1,6 +1,3 @@
-// ABOUTME: Simplified unit tests for UnifiedOfficeService
-// ABOUTME: Basic tests covering core functionality
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { UnifiedOfficeService } from "../unified-office-service.js";
 

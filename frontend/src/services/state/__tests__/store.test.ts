@@ -1,6 +1,3 @@
-// ABOUTME: Unit tests for the enhanced nanostores-based state management system
-// ABOUTME: Tests core store functionality, persistence, caching, and action patterns
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addChatMessage,

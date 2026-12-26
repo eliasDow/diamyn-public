@@ -1,6 +1,3 @@
-// ABOUTME: Unit tests for EventManager service
-// ABOUTME: Tests event handling, toast notifications, and COM event management
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EventManager } from "../event-manager.js";
 

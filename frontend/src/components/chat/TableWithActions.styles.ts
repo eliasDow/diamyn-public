@@ -26,6 +26,10 @@ export const styles = css`
   }
 
   .table-header {
+    width: 100%;
+    border: none;
+    text-align: left;
+    font: inherit;
     padding: var(--spacing-4) var(--spacing-5);
     background: var(--gray-50);
     border-bottom: 1px solid var(--border);
@@ -89,6 +93,7 @@ export const styles = css`
     transition: opacity var(--transition-fast);
   }
 
+  .table-container:focus-within .table-actions,
   .table-container:hover .table-actions {
     opacity: 1;
   }

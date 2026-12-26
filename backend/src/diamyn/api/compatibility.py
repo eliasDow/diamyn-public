@@ -18,13 +18,14 @@ def normalize(
     metadata = {}
     for tag in tags:
         slide = tag.get("slideMetadata", {})
-        scoped = (
-            [sources[key] for key in tag.get("fileIds", []) if key in sources]
-            if tag.get("fileIds")
-            else list(sources.values())
-        )
-        if tag.get("fileIds") and any(key not in sources for key in tag["fileIds"]):
+        # Older clients omitted fileIds when all sources applied to every tag.
+        # An explicit empty list means this tag has no linked sources.
+        file_ids = tag.get("fileIds", list(sources))
+        if not isinstance(file_ids, list) or any(
+            key not in sources for key in file_ids
+        ):
             raise ValueError("A tagged source is missing from the request")
+        scoped = [sources[key] for key in file_ids]
         for content in tag.get("content", []):
             kind = str(content.get("shapeType", "text")).lower()
             kind = (
@@ -88,6 +89,12 @@ def normalize(
 
 
 def response(proposal: Proposal, original: ProposalRequest, metadata: dict) -> dict:
+    def citation(refs: list[str]) -> str:
+        return "; ".join(
+            f"{proposal.evidence[ref]['name']} — {proposal.evidence[ref]['location']}"
+            for ref in refs
+        )
+
     tags, refinements = {}, []
     before = {shape.key: shape for shape in original.shapes}
     for shape in proposal.shapes:
@@ -106,10 +113,7 @@ def response(proposal: Proposal, original: ProposalRequest, metadata: dict) -> d
         for edit in proposal.cell_edits:
             if edit.key == shape.key:
                 cell = grid[edit.row][edit.column]
-                cell["citation"] = "; ".join(
-                    f"{proposal.evidence[ref]['name']} — {proposal.evidence[ref]['location']}"
-                    for ref in edit.evidence_ids
-                )
+                cell["citation"] = citation(edit.evidence_ids)
         tag = tags.setdefault(
             meta["tag_id"], {"id": meta["tag_id"], "name": meta["name"], "content": []}
         )
@@ -130,7 +134,7 @@ def response(proposal: Proposal, original: ProposalRequest, metadata: dict) -> d
                 "slideIndex": metadata[edit.key]["slideIndex"],
                 "originalText": edit.old_text,
                 "suggestedText": edit.new_text,
-                "reasoning": "Review the linked evidence before applying.",
+                "reasoning": citation(edit.evidence_ids),
             }
         )
     return {

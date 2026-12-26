@@ -1,6 +1,3 @@
-// ABOUTME: Conversation API service for conversation management and messaging
-// ABOUTME: Handles conversation CRUD, message management, and workspace integration
-
 import { ENDPOINTS } from "../../constants.js";
 import type { ChatMessage, TextRefinement } from "../../types.js";
 import { ApiCore } from "./core.js";
@@ -90,15 +87,7 @@ export class ConversationsApi {
       },
     );
 
-    const responseText = await response.text();
-
-    try {
-      return JSON.parse(responseText);
-    } catch (parseError) {
-      console.error("JSON parse error:", parseError);
-      console.error("Response text that failed to parse:", responseText);
-      throw new Error("Invalid JSON response from server");
-    }
+    return response.json();
   }
 
   /**

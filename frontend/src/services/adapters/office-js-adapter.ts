@@ -1,6 +1,3 @@
-// ABOUTME: Office.js adapter implementation for Mac/Web PowerPoint integration
-// ABOUTME: Handles Office.js-specific operations with loading state management
-
 import { OFFICE_CONFIG } from "../../config/office.js";
 import {
   InsertionResult,

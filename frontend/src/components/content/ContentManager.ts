@@ -5,7 +5,6 @@ import { appStore } from "../../services/store.js";
 import { UnifiedOfficeService } from "../../services/unified-office-service.js";
 import { generateSmartTagTitle } from "../../utils/tag-utils.js";
 import "../content/FileList";
-import "../content/TagList";
 import "../ui/Spinner";
 import "../ui/TagModal";
 import "../ui/Toast";
@@ -516,7 +515,7 @@ export class ContentManager extends LitElement {
         return;
       }
 
-      // Generate smart tag title based on slide and content
+      // Use the slide title when the selection has no identifying text
       const smartTitle = generateSmartTagTitle({
         slideMetadata: selectedContent.data.slideMetadata,
         shapes: selectedContent.data.shapes,

@@ -1,6 +1,3 @@
-// ABOUTME: Unit tests for CacheManager functionality with API integration
-// ABOUTME: Tests cached fetching, optimistic updates, and data preloading
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CacheManager } from "../cache.js";
 import { appStore, clearCache, resetStore } from "../index.js";
@@ -20,6 +17,18 @@ vi.mock("../../api/conversations.js", () => ({
   },
 }));
 
+function workspaceFile(id: string, name: string) {
+  const date = "2025-01-01T00:00:00Z";
+  return {
+    id,
+    name,
+    size: 1024,
+    extension: ".pdf",
+    url: "/sources/references/" + id,
+    created: date,
+    updated: date,
+  };
+}
 describe("CacheManager", () => {
   beforeEach(() => {
     resetStore();
@@ -86,7 +95,7 @@ describe("CacheManager", () => {
   describe("Data Fetching Methods", () => {
     it("should fetch files", async () => {
       const { fetchFiles } = await import("../../api/files.js");
-      const mockFiles = [{ id: "file-1", name: "test.pdf" }];
+      const mockFiles = [workspaceFile("file-1", "test.pdf")];
       vi.mocked(fetchFiles).mockResolvedValue(mockFiles);
 
       const result = await CacheManager.getFiles("workspace-1");
@@ -182,7 +191,7 @@ describe("CacheManager", () => {
 
     it("should add file optimistically and update state", async () => {
       const { fetchFiles } = await import("../../api/files.js");
-      const mockFiles = [{ id: "file-real", name: "real-file.pdf" }];
+      const mockFiles = [workspaceFile("file-real", "real-file.pdf")];
       vi.mocked(fetchFiles).mockResolvedValue(mockFiles);
 
       const fileData = { name: "optimistic-file.pdf", size: 1024 };
@@ -210,7 +219,7 @@ describe("CacheManager", () => {
       const { fetchFiles } = await import("../../api/files.js");
       const { fetchTags } = await import("../../api/tags.js");
 
-      const mockFiles = [{ id: "file-1", name: "test.pdf" }];
+      const mockFiles = [workspaceFile("file-1", "test.pdf")];
       const mockTags = [{ id: "tag-1", name: "test-tag" }];
 
       vi.mocked(fetchFiles).mockResolvedValue(mockFiles);
@@ -227,7 +236,7 @@ describe("CacheManager", () => {
       const { fetchFiles } = await import("../../api/files.js");
       const { fetchTags } = await import("../../api/tags.js");
 
-      const mockFiles = [{ id: "file-1", name: "test.pdf" }];
+      const mockFiles = [workspaceFile("file-1", "test.pdf")];
 
       vi.mocked(fetchFiles).mockResolvedValue(mockFiles);
       vi.mocked(fetchTags).mockRejectedValue(new Error("Tags API Error"));

@@ -1,6 +1,3 @@
-// ABOUTME: Tag chat API service for tag-based conversations and content queries
-// ABOUTME: Handles tag context processing, linked files, and chat responses
-
 import { ENDPOINTS } from "../../constants.js";
 import type { TextRefinement } from "../../types.js";
 import { ApiCore } from "./core.js";
@@ -32,7 +29,8 @@ export interface Tag {
   id: string;
   name: string;
   content: TagContent[];
-  slideMetadata: {
+  fileIds?: string[];
+  slideMetadata?: {
     slideId: number;
     slideIndex: number;
     title: string;
@@ -50,7 +48,6 @@ export interface TagChatRequest {
   tags: Tag[];
   linked_files: LinkedFile[];
   file?: File;
-  action?: "add" | "update" | "add-and-update" | "replace";
 }
 
 export interface CellSuggestion {
@@ -105,19 +102,9 @@ export interface ProgressUpdate {
     | "loading_sources"
     | "generating"
     | "validating"
-    | "starting"
-    | "initialization"
-    | "mapping"
-    | "discovery"
-    | "validation"
     | "complete"
     | "error"
-    | "heartbeat"
-    | "tool_call"
-    | "tool_update"
-    | "llm_thinking"
-    | "llm_chunk"
-    | "cell_update";
+    | "heartbeat";
   message?: string;
   details?: any;
   result?: TagChatResponse;
@@ -145,9 +132,6 @@ export class TagChatApi {
       formData.append("user_text", requestData.user_text);
       formData.append("tags", JSON.stringify(requestData.tags));
       formData.append("linked_files", JSON.stringify(requestData.linked_files));
-      if (requestData.action) {
-        formData.append("action", requestData.action);
-      }
       body = formData;
     } else {
       // Use JSON for non-file requests
@@ -156,7 +140,6 @@ export class TagChatApi {
         user_text: requestData.user_text,
         tags: requestData.tags,
         linked_files: requestData.linked_files,
-        ...(requestData.action && { action: requestData.action }),
       });
     }
 

@@ -1,6 +1,3 @@
-// ABOUTME: Unit tests for TagChatApi with new response structure
-// ABOUTME: Tests tag-chat API endpoints, request/response handling, and type safety
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiCore } from "../core.js";
 import {

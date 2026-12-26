@@ -1,9 +1,11 @@
 // files.ts - File-related API calls
+import type { File as WorkspaceFile } from "../store.js";
 import { ENDPOINTS } from "../../constants";
 import { ApiCore } from "./core.js";
 
-export async function fetchFiles(userWorkspaceId: string) {
-  // GET /userWorkspaces/:id/files
+export async function fetchFiles(
+  userWorkspaceId: string,
+): Promise<WorkspaceFile[]> {
   const response = await ApiCore.authenticatedFetch(
     `${ENDPOINTS.USER_WORKSPACES}/${userWorkspaceId}/files`,
     {
@@ -13,27 +15,10 @@ export async function fetchFiles(userWorkspaceId: string) {
   return response.json();
 }
 
-export async function uploadFileToGCS(
-  file: File,
-  uploadUrl: string,
-  contentType?: string,
-) {
-  // PUT to GCS signed URL
-  const response = await fetch(uploadUrl, {
-    method: "PUT",
-    headers: {
-      "Content-Type": contentType || file.type || "application/octet-stream",
-    },
-    body: file,
-  });
-  if (!response.ok) throw new Error("Failed to upload file to GCS");
-}
-
 export async function registerUploadedFile(
   userWorkspaceId: string,
-  fileData: any,
-) {
-  // POST /userWorkspaces/:id/files
+  fileData: Omit<WorkspaceFile, "id">,
+): Promise<WorkspaceFile> {
   const response = await ApiCore.authenticatedFetch(
     `${ENDPOINTS.USER_WORKSPACES}/${userWorkspaceId}/files`,
     {
@@ -46,7 +31,6 @@ export async function registerUploadedFile(
 }
 
 export async function deleteFile(userWorkspaceId: string, fileId: string) {
-  // DELETE /userWorkspaces/:id/files/:fileId
   await ApiCore.authenticatedFetch(
     `${ENDPOINTS.USER_WORKSPACES}/${userWorkspaceId}/files/${fileId}`,
     {
@@ -58,9 +42,8 @@ export async function deleteFile(userWorkspaceId: string, fileId: string) {
 export async function replaceFile(
   userWorkspaceId: string,
   fileId: string,
-  fileData: any,
-) {
-  // PATCH /userWorkspaces/:id/files/:fileId
+  fileData: Omit<WorkspaceFile, "id" | "created">,
+): Promise<WorkspaceFile> {
   const response = await ApiCore.authenticatedFetch(
     `${ENDPOINTS.USER_WORKSPACES}/${userWorkspaceId}/files/${fileId}`,
     {
@@ -71,4 +54,3 @@ export async function replaceFile(
   );
   return response.json();
 }
-export {};

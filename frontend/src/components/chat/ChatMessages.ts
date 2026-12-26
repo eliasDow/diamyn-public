@@ -1,9 +1,8 @@
 import { LitElement, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { MessageService } from "../../services/chat/MessageService.js";
-import type { ChatMessage, TagChatSemanticData } from "../../types.js";
+import type { ChatMessage } from "../../types.js";
 import "../ui/EmptyState.js";
-import "../ui/LoadingIndicator.js";
 import "./ChatMessage.js";
 import { styles } from "./ChatMessages.styles.js";
 import "./TableWithActions.js";
@@ -19,8 +18,6 @@ export class ChatMessages extends LitElement {
     new Map();
   @state() private perMessageTextRefinementsExpanded: Map<number, boolean> =
     new Map();
-  @state() private perMessageTablesExpanded: Map<string, boolean> = new Map();
-  @state() private perMessageChartsExpanded: Map<string, boolean> = new Map();
   @state() private perMessageTextDiffsExpanded: Map<number, boolean> =
     new Map();
 
@@ -33,9 +30,9 @@ export class ChatMessages extends LitElement {
       ${this.messages.length === 0
         ? html`
             <diamyn-empty-state
-              icon="✨"
-              title="Ready to help"
-              description="Ask me anything about your PowerPoint presentation. I can help autocomplete tables, analyze data, or assist with content creation."
+              icon="#"
+              title="Choose what to update"
+              description="In PowerPoint, select a table, chart or text box and tag it under Content. Attach the tag here and describe the change."
             ></diamyn-empty-state>
           `
         : ""}
@@ -45,12 +42,17 @@ export class ChatMessages extends LitElement {
             .message="${message}"
             .availableTags="${this.availableTags}"
           ></diamyn-chat-message>
-          ${this._shouldShowTables(message)
-            ? this._renderTablesForMessage(message, index)
-            : ""}
-          ${this._shouldShowCharts(message)
-            ? this._renderChartsForMessage(message, index)
-            : ""}
+          ${[
+            ...(message.content.tagChatData?.tables ?? []),
+            ...(message.content.tagChatData?.charts ?? []),
+          ].map(
+            (grid) => html`
+              <diamyn-table-with-actions
+                .tableData=${grid}
+                .citations=${message.content.citations}
+              ></diamyn-table-with-actions>
+            `,
+          )}
           ${this._shouldShowTextRefinements(message)
             ? this._renderTextRefinementsForMessage(message, index)
             : ""}
@@ -77,110 +79,6 @@ export class ChatMessages extends LitElement {
 
   private _shouldShowTextDiffs(message: ChatMessage): boolean {
     return this.messageService.shouldShowTextDiffs(message);
-  }
-
-  private _shouldShowTables(message: ChatMessage): boolean {
-    // Check if message content has tagChatData with table suggestions
-    return !!(
-      message.content.tagChatData &&
-      message.content.tagChatData.tables?.length > 0
-    );
-  }
-
-  private _shouldShowCharts(message: ChatMessage): boolean {
-    // Check if message content has tagChatData with chart suggestions
-    return !!(
-      message.content.tagChatData &&
-      message.content.tagChatData.charts?.length > 0
-    );
-  }
-
-  private _renderTablesForMessage(message: ChatMessage, messageIndex: number) {
-    const tagChatData = message.content.tagChatData as TagChatSemanticData;
-    if (!tagChatData || !tagChatData.tables || tagChatData.tables.length === 0)
-      return "";
-
-    return html`
-      <div class="table-citations-separator"></div>
-      ${tagChatData.tables.map((table, tableIndex) => {
-        const isExpanded =
-          this.perMessageTablesExpanded.get(`${messageIndex}-${tableIndex}`) ||
-          false;
-        const { html: tableHtml } = this.messageService.renderFromSemanticData({
-          ...tagChatData,
-          charts: [],
-          tables: [table], // Render single table
-        });
-
-        // Calculate change count from table cells
-        const changeCount =
-          table.cells?.filter((cell) => "oldValue" in cell).length || "";
-
-        return html`
-          <diamyn-table-with-actions
-            .tableHtml="${tableHtml}"
-            .title="${table.metadata?.tagName
-              ? `Table Updates for ${table.metadata?.tagName}`
-              : "Table Updates"}"
-            .changeCount="${changeCount}"
-            .expanded="${isExpanded}"
-            .externalToggle="${true}"
-            .shapeId="${table.metadata?.shapeId || null}"
-            .slideId="${table.metadata?.slideId || null}"
-            .slideIndex="${table.metadata?.slideIndex || null}"
-            .tableData="${table}"
-            @header-click="${() =>
-              this._toggleMessageTable(messageIndex, tableIndex)}"
-          ></diamyn-table-with-actions>
-        `;
-      })}
-    `;
-  }
-
-  private _renderChartsForMessage(message: ChatMessage, messageIndex: number) {
-    const tagChatData = message.content.tagChatData as TagChatSemanticData;
-    if (!tagChatData || !tagChatData.charts || tagChatData.charts.length === 0)
-      return "";
-
-    return html`
-      <div class="table-citations-separator"></div>
-      ${tagChatData.charts.map((chart, chartIndex) => {
-        const isExpanded =
-          this.perMessageChartsExpanded.get(`${messageIndex}-${chartIndex}`) ||
-          false;
-        const { html: chartHtml } = this.messageService.renderFromSemanticData({
-          summary: "",
-          tables: [],
-          textDiffs: [],
-          textRefinements: [],
-          charts: [chart], // Render single chart
-        } as any);
-
-        // Calculate change count from chart excel cells
-        const changeCount =
-          chart.excelCells?.filter((cell) => "oldValue" in cell).length || "";
-
-        return html`
-          <diamyn-table-with-actions
-            .tableHtml="${chartHtml}"
-            .title="${chart.metadata?.tagName
-              ? `Chart Updates for ${chart.metadata?.tagName}`
-              : "Chart Updates"}"
-            .changeCount="${changeCount}"
-            .expanded="${isExpanded}"
-            .externalToggle="${true}"
-            .shapeId="${chart.metadata?.shapeId || null}"
-            .slideId="${chart.metadata?.slideId || null}"
-            .slideIndex="${chart.metadata?.slideIndex || null}"
-            .isChart="${true}"
-            .chartSeries="${chart.updatedSeries || []}"
-            .tableData="${chart}"
-            @header-click="${() =>
-              this._toggleMessageChart(messageIndex, chartIndex)}"
-          ></diamyn-table-with-actions>
-        `;
-      })}
-    `;
   }
 
   private _renderTextRefinementsForMessage(
@@ -265,20 +163,6 @@ export class ChatMessages extends LitElement {
   private _toggleMessageCitations(messageIndex: number) {
     const current = this.perMessageCitationsExpanded.get(messageIndex) || false;
     this.perMessageCitationsExpanded.set(messageIndex, !current);
-    this.requestUpdate();
-  }
-
-  private _toggleMessageTable(messageIndex: number, tableIndex: number) {
-    const key = `${messageIndex}-${tableIndex}`;
-    const current = this.perMessageTablesExpanded.get(key) || false;
-    this.perMessageTablesExpanded.set(key, !current);
-    this.requestUpdate();
-  }
-
-  private _toggleMessageChart(messageIndex: number, chartIndex: number) {
-    const key = `${messageIndex}-${chartIndex}`;
-    const current = this.perMessageChartsExpanded.get(key) || false;
-    this.perMessageChartsExpanded.set(key, !current);
     this.requestUpdate();
   }
 

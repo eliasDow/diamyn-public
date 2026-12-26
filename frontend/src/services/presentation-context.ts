@@ -1,6 +1,3 @@
-// ABOUTME: Service for managing presentation-specific context to prevent data leakage
-// ABOUTME: Provides unique identifiers for each PowerPoint window/presentation instance
-
 /**
  * PresentationContextService manages presentation-specific identifiers
  * to isolate state between multiple PowerPoint windows.

@@ -1,6 +1,3 @@
-// ABOUTME: Autocomplete API service for table suggestions and data completion
-// ABOUTME: Handles table context processing, file uploads, and suggestion generation
-
 import { ENDPOINTS } from "../../constants.js";
 import type { AutoCompleteResponse } from "../../types.js";
 import { ApiCore } from "./core.js";

@@ -1,20 +1,9 @@
 import { styles } from "./InputWithTagPills.styles.js";
-// ABOUTME: Input component with inline tag pills and # icon for tag selection
-// ABOUTME: Combines textarea, tag management, and action buttons in unified interface
 
 import { LitElement, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { AttachedTag } from "../../types.js";
 import "../ui/TagModal.js";
-
-interface AttachedFile {
-  id: string;
-  name: string;
-  size: number;
-  type: string;
-  extension: string;
-  gcsUrl?: string;
-}
 
 interface TagItem {
   id: string;
@@ -30,7 +19,6 @@ interface TagItem {
 export class InputWithTagPills extends LitElement {
   @property({ type: String }) inputValue = "";
   @property({ type: Boolean }) isLoading = false;
-  @property({ type: Array }) attachedFiles: AttachedFile[] = [];
   @property({ type: Array }) attachedTags: AttachedTag[] = [];
   @property({ type: Array }) availableTags: TagItem[] = [];
   @property({ type: Array }) allFiles: any[] = [];

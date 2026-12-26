@@ -1,6 +1,4 @@
 import type { LoadingState } from "./operation-tracker.js";
-// ABOUTME: Refactored unified Office service with platform adapters and loading states
-// ABOUTME: Clean architecture with dependency injection and separation of concerns
 
 import { OFFICE_CONFIG } from "../config/office.js";
 import {
@@ -41,8 +39,6 @@ export class UnifiedOfficeService {
     return UnifiedOfficeService.instance;
   }
 
-  // === INITIALIZATION ===
-
   initialize(): Promise<boolean> {
     if (this.initializationPromise) {
       return this.initializationPromise;
@@ -79,8 +75,6 @@ export class UnifiedOfficeService {
     return false;
   }
 
-  // === PLATFORM DETECTION ===
-
   isAvailable(): boolean {
     return this.adapter !== null && this.adapter.isAvailable();
   }
@@ -108,8 +102,6 @@ export class UnifiedOfficeService {
     const platform = this.getPlatform();
     return OFFICE_CONFIG.PLATFORM_BADGES[platform];
   }
-
-  // === CORE OPERATIONS ===
 
   async getTableContext(): Promise<TableContext | null> {
     if (!this.adapter) {
@@ -216,8 +208,8 @@ export class UnifiedOfficeService {
     data: string[][],
     preserveFormatting: boolean = true,
     shapeId?: number,
-    _slideId?: number,
-    _slideIndex?: number,
+    slideId?: number,
+    slideIndex?: number,
   ): Promise<InsertionResult> {
     if (!this.adapter) {
       throw new Error("Service not initialized. Call initialize() first.");
@@ -233,10 +225,14 @@ export class UnifiedOfficeService {
       throw new Error(OFFICE_CONFIG.MESSAGES.TABLE_TOO_LARGE);
     }
 
-    return await this.adapter.updateTable(data, preserveFormatting, shapeId);
+    return await this.adapter.updateTable(
+      data,
+      preserveFormatting,
+      shapeId,
+      slideId,
+      slideIndex,
+    );
   }
-
-  // === FORMATTING SUPPORT ===
 
   hasFormattingSupport(): boolean {
     if (!this.adapter) return false;
@@ -247,8 +243,6 @@ export class UnifiedOfficeService {
     if (!this.adapter) return null;
     return await this.adapter.captureFormattingContext();
   }
-
-  // === CONVERSATION TITLES ===
 
   async generateConversationTitle(): Promise<string> {
     if (!this.adapter) {
@@ -268,8 +262,6 @@ export class UnifiedOfficeService {
     return await this.adapter.generateConversationTitle();
   }
 
-  // === CONTENT SELECTION (for tagging) ===
-
   async getSelectedContent(): Promise<SelectedContentResponse> {
     if (!this.adapter) {
       throw new Error("Service not initialized. Call initialize() first.");
@@ -286,8 +278,6 @@ export class UnifiedOfficeService {
     return await this.adapter.getPresentationInfo();
   }
 
-  // === TESTING ===
-
   async testConnection(): Promise<{
     success: boolean;
     result?: any;
@@ -301,8 +291,6 @@ export class UnifiedOfficeService {
     return await this.adapter.testConnection();
   }
 
-  // === LOADING STATE QUERIES ===
-
   isLoading(operationId?: string): boolean {
     return this.eventManager.isLoading(operationId);
   }
@@ -311,8 +299,6 @@ export class UnifiedOfficeService {
     return this.eventManager.getLoadingState(operationId);
   }
 
-  // === EVENT MANAGEMENT ===
-
   addEventListener(eventType: string, callback: Function): void {
     this.eventManager.addEventListener(eventType, callback);
   }
@@ -320,8 +306,6 @@ export class UnifiedOfficeService {
   removeEventListener(eventType: string, callback: Function): void {
     this.eventManager.removeEventListener(eventType, callback);
   }
-
-  // === CLEANUP ===
 
   cleanup(): void {
     if (this.adapter) {

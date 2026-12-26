@@ -1,6 +1,3 @@
-// ABOUTME: Cache management utilities for API responses and optimistic updates
-// ABOUTME: Provides centralized caching layer with automatic expiration and pattern-based invalidation
-
 import {
   getApiCache,
   invalidateApiCache,

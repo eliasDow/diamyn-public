@@ -7,7 +7,6 @@ export async function fetchOrCreateUserWorkspace(
   fileHash: string,
   fileName: string,
 ): Promise<{ id: string }> {
-  // POST /userWorkspaces/fetch-or-create
   const response = await ApiCore.authenticatedFetch(
     `${ENDPOINTS.USER_WORKSPACES}/fetch-or-create`,
     {
@@ -27,7 +26,6 @@ export async function addConversationToUserWorkspace(
   userWorkspaceId: string,
   conversationId: string,
 ) {
-  // POST /userWorkspaces/:id/conversations/add
   const response = await ApiCore.authenticatedFetch(
     `${ENDPOINTS.USER_WORKSPACES}/${userWorkspaceId}/conversations/add`,
     {

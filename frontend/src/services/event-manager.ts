@@ -1,6 +1,4 @@
 import { OperationTracker } from "./operation-tracker.js";
-// ABOUTME: Event management system for Office service operations
-// ABOUTME: Handles COM events and simple toast-based loading feedback
 
 import { showToast } from "../components/ui/Toast.js";
 import { OFFICE_CONFIG } from "../config/office.js";
@@ -48,8 +46,6 @@ export class EventManager {
     return EventManager.instance;
   }
 
-  // === SIMPLE LOADING FEEDBACK ===
-
   showOperationToast(
     operation: string,
     type: "info" | "success" | "error" = "info",
@@ -68,8 +64,6 @@ export class EventManager {
       showToast(error || `Failed ${operation}`, "error");
     }
   }
-
-  // === GENERAL EVENT SYSTEM ===
 
   addEventListener(eventType: string, callback: Function): void {
     if (!this.eventCallbacks.has(eventType)) {
@@ -113,8 +107,6 @@ export class EventManager {
       });
     }
   }
-
-  // === COM EVENT HANDLING ===
 
   setupCOMEventListener(): void {
     if (typeof window.chrome?.webview === "undefined") {
@@ -217,8 +209,6 @@ export class EventManager {
       this.generalEventListener = null;
     }
   }
-
-  // === UTILITY METHODS ===
 
   debounce<T extends (...args: any[]) => void>(
     func: T,

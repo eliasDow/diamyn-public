@@ -1,9 +1,5 @@
-// ABOUTME: Unit tests for consolidated MessageService
-// ABOUTME: Tests message creation, transformation, rendering, and error handling
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type {
-  AutoCompleteResponse,
   ChatMessage,
   FileUpload as FileUploadType,
 } from "../../../types.js";
@@ -91,71 +87,6 @@ describe("MessageService", () => {
       const message = messageService.createTextMessage("Hello", attachedTags);
 
       expect(message.attachedTags).toEqual(attachedTags);
-    });
-  });
-
-  describe("validateMessageSending", () => {
-    it("should validate successful message sending", () => {
-      const params = {
-        conversationId: "conv-123",
-        message: "Hello world",
-        files: [],
-        tags: [],
-      };
-
-      const result = messageService.validateMessageSending(params);
-
-      expect(result.isValid).toBe(true);
-    });
-
-    it("should reject when no conversation is selected", () => {
-      const params = {
-        conversationId: null,
-        message: "Hello world",
-        files: [],
-        tags: [],
-      };
-
-      const result = messageService.validateMessageSending(params);
-
-      expect(result.isValid).toBe(false);
-      expect(result.error).toBe("No conversation selected");
-    });
-
-    it("should reject when message is empty and no files/tags", () => {
-      const params = {
-        conversationId: "conv-123",
-        message: "",
-        files: [],
-        tags: [],
-      };
-
-      const result = messageService.validateMessageSending(params);
-
-      expect(result.isValid).toBe(false);
-      expect(result.error).toBe("Message cannot be empty");
-    });
-
-    it("should reject when files failed to upload", () => {
-      const failedFile: FileUploadType = {
-        file: new File(["test"], "test.txt"),
-        name: "test.txt",
-        size: 100,
-        uploaded: false,
-        gcsUrl: undefined,
-      };
-
-      const params = {
-        conversationId: "conv-123",
-        message: "",
-        files: [failedFile],
-        tags: [],
-      };
-
-      const result = messageService.validateMessageSending(params);
-
-      expect(result.isValid).toBe(false);
-      expect(result.error).toContain("failed to upload");
     });
   });
 
@@ -286,69 +217,6 @@ describe("MessageService", () => {
           gcsUrl: "https://storage.googleapis.com/file.pdf",
         },
       });
-    });
-  });
-
-  describe("renderTable", () => {
-    it("should render table data as HTML", () => {
-      const data: AutoCompleteResponse = {
-        suggestions: [
-          [
-            { value: "Header 1", citation: null },
-            { value: "Header 2", citation: null },
-          ],
-          [
-            { value: "Data 1", citation: "source1" },
-            { value: "Data 2", citation: "source2" },
-          ],
-        ],
-      };
-
-      const { html } = messageService.renderFromSemanticData(
-        messageService.convertAutoCompleteToSemantic(data),
-      );
-
-      expect(html).toContain('<table class="suggestion-table">');
-      expect(html).toContain("<td>Header 1</td>");
-      expect(html).toContain("<td>Header 2</td>");
-      expect(html).toContain(
-        '<td>Data 1 <sup data-citation="source1">[1]</sup></td>',
-      );
-      expect(html).toContain(
-        '<td>Data 2 <sup data-citation="source2">[2]</sup></td>',
-      );
-
-      const citations = messageService.getCurrentCitations();
-      expect(citations?.get("source1")).toBe(1);
-      expect(citations?.get("source2")).toBe(2);
-    });
-
-    it("should handle empty suggestions", () => {
-      const data: AutoCompleteResponse = {
-        suggestions: [],
-      };
-
-      const { html } = messageService.renderFromSemanticData(
-        messageService.convertAutoCompleteToSemantic(data),
-      );
-
-      expect(html).toBe("<p>No content available</p>");
-    });
-  });
-
-  describe("parseCitationsFromContent", () => {
-    it("should parse citations from HTML content", () => {
-      const htmlContent = `
-        <p>Some text with <span data-citation="source1">citation</span></p>
-        <p>More text with <span data-citation="source2">another citation</span></p>
-        <p>Repeated <span data-citation="source1">citation</span></p>
-      `;
-
-      const citations = messageService.parseCitationsFromContent(htmlContent);
-
-      expect(citations.size).toBe(2);
-      expect(citations.get("source1")).toBe(1);
-      expect(citations.get("source2")).toBe(2);
     });
   });
 

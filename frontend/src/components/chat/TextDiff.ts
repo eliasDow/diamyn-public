@@ -3,7 +3,6 @@ import { LitElement, html } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { UnifiedOfficeService } from "../../services/unified-office-service.js";
 import type { TextRefinement } from "../../types.js";
-import "../ui/Button.js";
 import { showToast } from "../ui/Toast.js";
 import { styles } from "./TextDiff.styles.js";
 
@@ -15,6 +14,8 @@ interface TextDiffItem {
   newValue?: string;
   shapeName?: string;
   shapeId?: number;
+  slideId?: number;
+  slideIndex?: number;
   confidence?: number;
   reasoning?: string;
 }
@@ -47,7 +48,6 @@ export class TextDiff extends LitElement {
           </div>
           <div class="refinements-content">
             <div class="no-refinements">
-              <div class="no-refinements-icon">✨</div>
               <p>No ${this.title.toLowerCase()} available</p>
             </div>
           </div>
@@ -100,6 +100,8 @@ export class TextDiff extends LitElement {
       suggestedText: item.newValue || item.suggestedText || "",
       shapeName: item.shapeName || "Unknown Shape",
       shapeId: item.shapeId,
+      slideId: item.slideId,
+      slideIndex: item.slideIndex,
       confidence: item.confidence,
       reasoning: item.reasoning,
     };
@@ -165,11 +167,15 @@ export class TextDiff extends LitElement {
         ${item.reasoning
           ? html`
               <div class="reasoning">
-                <strong>Reasoning:</strong> ${item.reasoning}
+                <strong>Source</strong> ${item.reasoning}
               </div>
             `
           : ""}
-        ${this.showActions && item.shapeId && item.suggestedText
+        ${this.showActions &&
+        item.shapeId &&
+        item.slideId &&
+        item.suggestedText &&
+        UnifiedOfficeService.getPlatform() === "windows-com"
           ? html`
               <div class="actions">
                 <button
@@ -185,7 +191,7 @@ export class TextDiff extends LitElement {
                   >
                     <path d="M12 5v14M5 12h14" />
                   </svg>
-                  Insert
+                  Update
                 </button>
               </div>
             `
@@ -215,12 +221,13 @@ export class TextDiff extends LitElement {
         return;
       }
 
-      // Use the new updateTextShape method to update the specific shape
       const result = await UnifiedOfficeService.updateTextShape(
         item.shapeId,
         item.suggestedText,
         true, // preserveFormatting
-        "replace", // updateMode
+        "replace",
+        item.slideId,
+        item.slideIndex,
       );
 
       if (result.success) {

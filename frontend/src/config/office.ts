@@ -1,6 +1,3 @@
-// ABOUTME: Configuration constants for Office integration services
-// ABOUTME: Centralized configuration to avoid magic numbers and improve maintainability
-
 export const OFFICE_CONFIG = {
   // Timeouts
   COM_MESSAGE_TIMEOUT: 20000, // 10 seconds

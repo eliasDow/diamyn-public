@@ -1,0 +1,269 @@
+import { html } from "lit";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  appStore,
+  resetStore,
+  setTags,
+  setUserWorkspaceId,
+} from "../../services/store.js";
+import { fixture } from "../../test/fixture.js";
+import type { ChatInterface } from "./ChatInterface.js";
+import type { TableWithActions } from "./TableWithActions.js";
+import "./ChatInterface.js";
+
+const office = vi.hoisted(() => ({
+  generateConversationTitle: async () => "Q1 results",
+  getPlatform: () => "windows-com",
+  insertTable: vi.fn().mockResolvedValue({ success: true }),
+  updateChart: vi.fn().mockResolvedValue({ success: true }),
+  updateTextShape: vi.fn().mockResolvedValue({ success: true }),
+}));
+vi.mock("../../services/unified-office-service.js", () => ({
+  UnifiedOfficeService: office,
+}));
+vi.mock("../../config/firebase.js", () => ({
+  auth: { currentUser: { getIdToken: async () => "test-token" } },
+}));
+
+const shape = { shapeId: 7, slideId: 256, slideIndex: 2, shapeType: "table" };
+const tag = {
+  id: "revenue",
+  name: "Revenue",
+  label: "Q1",
+  created: "2025",
+  updated: "2025",
+  fileIds: [],
+  content: [
+    {
+      ...shape,
+      contentRows: [{ rowIndex: 0, cells: [{ columnIndex: 0, value: "100" }] }],
+    },
+  ],
+};
+const proposal = {
+  updated_tags: [
+    {
+      id: tag.id,
+      content: [
+        {
+          ...shape,
+          suggestions: [
+            [{ value: "$1,200", oldValue: "100", citation: "income.csv · B2" }],
+          ],
+        },
+      ],
+    },
+  ],
+  text_refinements: [],
+};
+const calls: string[] = [];
+let chat: ChatInterface;
+let input: Element;
+let events: unknown[];
+const saved: { role: string; content: { text: string } }[] = [];
+
+beforeEach(async () => {
+  vi.clearAllMocks();
+  calls.length = saved.length = 0;
+  events = [{ stage: "complete", result: proposal }];
+  vi.stubGlobal("fetch", async (url: string, options: RequestInit) => {
+    const path = new URL(url).pathname;
+    calls.push(path);
+    switch (path) {
+      case "/conversations":
+        return Response.json({ id: "one", title: "Q1 results" });
+      case "/userWorkspaces/deck/conversations/add":
+        return Response.json({ success: true });
+      case "/conversations/one/messages":
+        saved.push(JSON.parse(String(options.body)));
+        return Response.json({});
+      case "/tag-chat/stream":
+        return new Response(
+          events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(""),
+        );
+      case "/generate-upload-url": {
+        const { filename } = JSON.parse(String(options.body));
+        return Response.json({
+          upload_url: "http://localhost/put/" + filename,
+          gcs_url: "/ref/" + filename,
+          content_type: "text/csv",
+        });
+      }
+      case "/userWorkspaces/deck/files":
+        return Response.json({
+          ...JSON.parse(String(options.body)),
+          id: "registered",
+        });
+      default:
+        if (path.startsWith("/put/"))
+          return new Response(null, { status: 204 });
+        throw new Error(`Unexpected request to ${path}`);
+    }
+  });
+  setUserWorkspaceId("deck");
+  setTags([tag]);
+  chat = await fixture<ChatInterface>(
+    html`<diamyn-chat-interface></diamyn-chat-interface>`,
+  );
+  input = chat.renderRoot.querySelector("diamyn-input-with-tag-pills")!;
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  resetStore();
+  sessionStorage.clear();
+});
+
+function send() {
+  input.dispatchEvent(
+    new CustomEvent("input-change", { detail: { value: "Update revenue" } }),
+  );
+  input.dispatchEvent(new CustomEvent("attach-tag", { detail: tag }));
+  input.dispatchEvent(new CustomEvent("send-message"));
+}
+
+describe("reviewing a proposal", () => {
+  it("keeps the source and original visible but applies only the new value to the tagged slide", async () => {
+    send();
+    await vi.waitFor(() => expect(saved).toHaveLength(2));
+    expect(saved.map((message) => message.role)).toEqual(["user", "assistant"]);
+    const messages = chat.renderRoot.querySelector(
+      "diamyn-chat-messages",
+    )!.shadowRoot!;
+    const table = messages.querySelector<TableWithActions>(
+      "diamyn-table-with-actions",
+    )!;
+    table.renderRoot.querySelector<HTMLButtonElement>(".table-header")!.click();
+    await table.updateComplete;
+    expect(
+      table.renderRoot.querySelector(".previous-value")?.textContent?.trim(),
+    ).toBe("100");
+    expect(table.renderRoot.querySelector("sup")?.title).toBe(
+      "income.csv · B2",
+    );
+    expect(office.insertTable).not.toHaveBeenCalled();
+    table.renderRoot
+      .querySelector<HTMLButtonElement>(".insert-button")!
+      .click();
+    expect(office.insertTable).toHaveBeenCalledWith(
+      [["$1,200"]],
+      true,
+      7,
+      256,
+      2,
+    );
+  });
+
+  it("uses the original slide and shape for both chart and text updates", async () => {
+    const cell = (value: string, oldValue = value) => ({
+      value,
+      oldValue,
+      citation: null,
+    });
+    events = [
+      {
+        stage: "complete",
+        result: {
+          updated_tags: [
+            {
+              id: tag.id,
+              content: [
+                {
+                  ...shape,
+                  shapeType: "chart",
+                  suggestions: [
+                    [cell("Quarter"), cell("Revenue")],
+                    [cell("Q1"), cell("120", "100")],
+                  ],
+                },
+              ],
+            },
+          ],
+          text_refinements: [
+            {
+              slideId: 263,
+              slideIndex: 4,
+              shapeId: 8,
+              originalText: "Results for Q1",
+              suggestedText: "Q1 results",
+              reasoning: "slide 263, shape 8",
+            },
+          ],
+        },
+      },
+    ];
+    send();
+    await vi.waitFor(() => expect(saved).toHaveLength(2));
+    const messages = chat.renderRoot.querySelector(
+      "diamyn-chat-messages",
+    )!.shadowRoot!;
+    const chart = messages.querySelector<TableWithActions>(
+      "diamyn-table-with-actions",
+    )!;
+    chart.renderRoot.querySelector<HTMLButtonElement>(".table-header")!.click();
+    await chart.updateComplete;
+    chart.renderRoot
+      .querySelector<HTMLButtonElement>(".insert-button")!
+      .click();
+    expect(office.updateChart).toHaveBeenCalledWith({
+      slideId: 256,
+      slideIndex: 2,
+      shapeId: 7,
+      worksheetData: [
+        ["Quarter", "Revenue"],
+        ["Q1", "120"],
+      ],
+      series: [{ name: "Revenue", values: [120] }],
+    });
+    const text = messages.querySelector("diamyn-text-diff")!.shadowRoot!;
+    expect(text.textContent).toContain("slide 263, shape 8");
+    text.querySelector<HTMLButtonElement>(".insert-btn")!.click();
+    expect(office.updateTextShape).toHaveBeenCalledWith(
+      8,
+      "Q1 results",
+      true,
+      "replace",
+      263,
+      4,
+    );
+    expect(office.insertTable).not.toHaveBeenCalled();
+  });
+
+  it("retries only proposal generation when the first stream fails", async () => {
+    events = [{ stage: "error", error: "Try again" }];
+    send();
+    const retry = await vi.waitFor(() => {
+      const button = chat.renderRoot.querySelector<HTMLButtonElement>(
+        '[role="alert"] button',
+      );
+      expect(button).toBeTruthy();
+      return button!;
+    });
+    events = [{ stage: "complete", result: proposal }];
+    retry.click();
+    await vi.waitFor(() => expect(saved).toHaveLength(2));
+    expect(saved.map((message) => message.role)).toEqual(["user", "assistant"]);
+    expect(calls.filter((path) => path === "/tag-chat/stream")).toHaveLength(2);
+  });
+
+  it("keeps both attachments when a batch finishes uploading", async () => {
+    const files = ["a.csv", "b.csv"].map((name) => new File(["120"], name));
+    const uploads = chat.renderRoot.querySelector("diamyn-file-upload")!;
+    uploads.dispatchEvent(
+      new CustomEvent("files-changed", {
+        detail: {
+          files: files.map((file) => ({
+            file,
+            name: file.name,
+            size: file.size,
+          })),
+        },
+      }),
+    );
+    await vi.waitFor(() => expect(appStore.get().files).toHaveLength(2));
+    expect(appStore.get().files.map((file) => file.url)).toEqual([
+      "/ref/a.csv",
+      "/ref/b.csv",
+    ]);
+    expect(uploads.shadowRoot!.textContent).not.toContain("Uploading");
+  });
+});

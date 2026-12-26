@@ -1,4 +1,3 @@
-// tags.ts - Tag-related API calls
 import { ENDPOINTS } from "../../constants";
 import { ApiCore } from "./core.js";
 
@@ -8,13 +7,14 @@ import { ApiCore } from "./core.js";
 function normalizeContentForAPI(content: any[]): any[] {
   return content
     .filter((item) => {
-      // Filter out items with empty content
+      if (item.contentRows?.length) return true;
       if (!item.content) return false;
       if (typeof item.content === "string" && item.content.trim() === "")
         return false;
       return true;
     })
     .map((item) => {
+      if (item.contentRows?.length) return item;
       if (item.shapeType === "table" && Array.isArray(item.content)) {
         // Convert table 2D array to contentRows
         return {
@@ -23,10 +23,13 @@ function normalizeContentForAPI(content: any[]): any[] {
             rowIndex,
             cells: row.map((cell: any, columnIndex: number) => ({
               columnIndex,
-              value: typeof cell === "string" ? cell : cell.text || "",
+              value:
+                typeof cell === "string"
+                  ? cell
+                  : String(cell?.text ?? cell ?? ""),
             })),
           })),
-          // Remove the old content field to avoid confusion
+
           content: undefined,
         };
       } else if (item.shapeType === "chart" && item.content?.cells) {
@@ -38,36 +41,27 @@ function normalizeContentForAPI(content: any[]): any[] {
             .sort((a: any, b: any) => a.colIndex - b.colIndex)
             .map((cell: any, columnIndex: number) => ({
               columnIndex,
-              value: cell.value || "",
+              value: String(cell.value ?? ""),
             }));
           contentRows.push({ rowIndex: row, cells: rowCells });
         }
         return {
           ...item,
           contentRows,
-          // Keep chart-specific metadata and preserve series data
+
           chartType: item.content.chartType,
           seriesCount: item.content.seriesCount,
-          // Preserve original series data from COM event for chart updates
+
           series: item.content.series,
-          // Remove the old content field to avoid confusion
+
           content: undefined,
         };
-      } else if (item.shapeType === "text" && item.content) {
-        // Keep text content as-is in the content field
-        return {
-          ...item,
-          content: item.content,
-        };
       }
-
-      // Return other content types as-is
       return item;
     });
 }
 
 export async function fetchTags(userWorkspaceId: string) {
-  // GET /userWorkspaces/:id/tags
   const response = await ApiCore.authenticatedFetch(
     `${ENDPOINTS.USER_WORKSPACES}/${userWorkspaceId}/tags`,
     {
@@ -78,13 +72,11 @@ export async function fetchTags(userWorkspaceId: string) {
 }
 
 export async function createTag(userWorkspaceId: string, tagData: any) {
-  // Transform content to unified structure before sending to API
   const normalizedTagData = {
     ...tagData,
     content: normalizeContentForAPI(tagData.content || []),
   };
 
-  // POST /userWorkspaces/:id/tags
   const response = await ApiCore.authenticatedFetch(
     `${ENDPOINTS.USER_WORKSPACES}/${userWorkspaceId}/tags`,
     {
@@ -102,13 +94,12 @@ export async function updateTag(
   tagData: any,
 ) {
   // Only normalize content if it's provided, to prevent data loss on partial updates
-  let normalizedTagData = { ...tagData };
+  const normalizedTagData = { ...tagData };
 
   if ("content" in tagData) {
     normalizedTagData.content = normalizeContentForAPI(tagData.content || []);
   }
 
-  // PUT /userWorkspaces/:id/tags/:tagId
   const response = await ApiCore.authenticatedFetch(
     `${ENDPOINTS.USER_WORKSPACES}/${userWorkspaceId}/tags/${tagId}`,
     {
@@ -121,7 +112,6 @@ export async function updateTag(
 }
 
 export async function deleteTag(userWorkspaceId: string, tagId: string) {
-  // DELETE /userWorkspaces/:id/tags/:tagId
   await ApiCore.authenticatedFetch(
     `${ENDPOINTS.USER_WORKSPACES}/${userWorkspaceId}/tags/${tagId}`,
     {
@@ -135,7 +125,6 @@ export async function linkFilesToTag(
   tagId: string,
   fileIds: string[],
 ) {
-  // POST /userWorkspaces/:id/tags/:tagId/link-files
   const response = await ApiCore.authenticatedFetch(
     `${ENDPOINTS.USER_WORKSPACES}/${userWorkspaceId}/tags/${tagId}/link-files`,
     {
@@ -152,7 +141,6 @@ export async function unlinkFilesFromTag(
   tagId: string,
   fileIds: string[],
 ) {
-  // POST /userWorkspaces/:id/tags/:tagId/unlink-files
   const response = await ApiCore.authenticatedFetch(
     `${ENDPOINTS.USER_WORKSPACES}/${userWorkspaceId}/tags/${tagId}/unlink-files`,
     {

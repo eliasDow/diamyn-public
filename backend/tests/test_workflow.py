@@ -244,7 +244,8 @@ def test_workspace_file_tag_and_conversation_roundtrip(client):
     )
 
 
-def test_legacy_tag_chat_uses_same_validation(client):
+@pytest.mark.parametrize("linked", [True, False])
+def test_tag_chat_respects_source_links(client, linked):
     source = upload(client)
     response = client.post(
         "/tag-chat",
@@ -256,7 +257,7 @@ def test_legacy_tag_chat_uses_same_validation(client):
                     "id": "tag",
                     "name": "Revenue",
                     "slideMetadata": {"slideId": 256},
-                    "fileIds": [source["id"]],
+                    "fileIds": [source["id"]] if linked else [],
                     "content": [
                         {
                             "shapeId": 2,
@@ -283,6 +284,9 @@ def test_legacy_tag_chat_uses_same_validation(client):
             ],
         },
     )
+    if not linked:
+        assert response.status_code == 422, response.json
+        return
     assert response.status_code == 200, response.json
     cell = response.json["updated_tags"][0]["content"][0]["suggestions"][1][1]
     assert cell["value"] == "120" and cell["oldValue"] == "100"
@@ -445,3 +449,53 @@ def test_rewrite_only_cites_its_own_text_and_updates_the_proposed_shape():
     proposal = validate(original, rewrite("shape:1:2"), evidence)
     assert proposal.shapes[0].text == proposal.text_edits[0].new_text == "Revenue rose."
     assert original.shapes[0].text == proposal.text_edits[0].old_text == "Revenue grew."
+
+
+def test_tagged_text_shows_the_cited_slide(app, client):
+    app.extensions["workflow"].model.output = json.dumps(
+        {
+            "edits": [
+                {
+                    "kind": "text",
+                    "slide_id": 256,
+                    "shape_id": 8,
+                    "replacement": {
+                        "value": "Q1 results",
+                        "evidence_ids": ["shape:256:8"],
+                    },
+                }
+            ]
+        }
+    )
+    response = client.post(
+        "/tag-chat",
+        json={
+            "presentation_id": "Quarterly",
+            "user_text": "Shorten the title",
+            "tags": [
+                {
+                    "id": "title",
+                    "content": [
+                        {
+                            "shapeId": 8,
+                            "slideId": 256,
+                            "slideIndex": 3,
+                            "shapeType": "text",
+                            "content": "Results for Q1",
+                        }
+                    ],
+                }
+            ],
+        },
+    )
+    assert response.status_code == 200, response.json
+    assert response.json["text_refinements"] == [
+        {
+            "shapeId": 8,
+            "slideId": 256,
+            "slideIndex": 3,
+            "originalText": "Results for Q1",
+            "suggestedText": "Q1 results",
+            "reasoning": "Quarterly — slide 256, shape 8",
+        }
+    ]

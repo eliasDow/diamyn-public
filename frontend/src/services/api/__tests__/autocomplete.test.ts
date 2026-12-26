@@ -1,6 +1,3 @@
-// ABOUTME: Unit tests for AutocompleteApi service
-// ABOUTME: Tests table context processing, file uploads, and suggestion generation
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ENDPOINTS } from "../../../constants.js";
 import { AutocompleteApi } from "../autocomplete.js";
