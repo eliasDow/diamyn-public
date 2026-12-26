@@ -1,7 +1,6 @@
 import { showToast } from "../components/ui/Toast.js";
 import type { FileUpload as FileUploadType } from "../types.js";
 import { UploadApi } from "./api/upload.js";
-import { AuthService } from "./auth.js";
 
 export interface FileUploadCallbacks {
   onFileUploaded?: (file: FileUploadType, gcsUrl: string) => Promise<void>;
@@ -9,7 +8,6 @@ export interface FileUploadCallbacks {
 
 export class FileUploadService {
   private static instance: FileUploadService;
-  private authService = AuthService.getInstance();
 
   static getInstance(): FileUploadService {
     if (!FileUploadService.instance) {
@@ -28,11 +26,6 @@ export class FileUploadService {
     if (!fileUpload) return;
 
     try {
-      // Ensure authentication
-      if (!this.authService.isAuthenticated()) {
-        throw new Error("Authentication required");
-      }
-
       // Mark as uploading
       const updatedFiles = files.map((f, i) =>
         i === fileIndex ? { ...f, uploading: true, error: undefined } : f,

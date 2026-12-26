@@ -1,4 +1,3 @@
-import { EarlyAccessAPI } from "./api/early-access.js";
 import {
   deleteFile as deleteFileApi,
   fetchFiles,
@@ -234,37 +233,6 @@ export class ApiServiceManager {
       throw error;
     } finally {
       setLoading(false);
-    }
-  }
-
-  // Early Access methods
-  async validateAccessCode(code: string) {
-    try {
-      const result = await EarlyAccessAPI.validateAccessCode(code);
-      return result;
-    } catch (error) {
-      console.error("Failed to validate access code:", error);
-      throw error;
-    }
-  }
-
-  async getUserAccessStatus() {
-    try {
-      const result = await EarlyAccessAPI.getUserAccessStatus();
-      return result;
-    } catch (error) {
-      console.error("Failed to get user access status:", error);
-      throw error;
-    }
-  }
-
-  async userHasAccess() {
-    try {
-      const hasAccess = await EarlyAccessAPI.userHasAccess();
-      return hasAccess;
-    } catch (error) {
-      console.error("Failed to check user access:", error);
-      return false;
     }
   }
 }

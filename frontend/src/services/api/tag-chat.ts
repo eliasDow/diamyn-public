@@ -152,7 +152,6 @@ export class TagChatApi {
     } else {
       // Use JSON for non-file requests
       headers["Content-Type"] = "application/json";
-      headers["ngrok-skip-browser-warning"] = "true";
       body = JSON.stringify({
         user_text: requestData.user_text,
         tags: requestData.tags,

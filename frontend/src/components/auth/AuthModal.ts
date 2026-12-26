@@ -1,11 +1,18 @@
 import { LitElement, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { AuthService } from "../../services/auth.js";
+import {
+  createUserWithEmailAndPassword,
+  GoogleAuthProvider,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  updateProfile,
+  type Auth,
+} from "firebase/auth";
 import { styles } from "./AuthModal.styles.js";
 
 @customElement("diamyn-auth-modal")
 export class AuthModal extends LitElement {
-  @property({ type: Boolean }) open = false;
+  @property({ attribute: false }) auth!: Auth;
   @state() private email = "";
   @state() private password = "";
   @state() private displayName = "";
@@ -13,25 +20,17 @@ export class AuthModal extends LitElement {
   @state() private error = "";
   @state() private isSignUp = false;
 
-  private authService = AuthService.getInstance();
-
   static styles = styles;
 
   render() {
-    if (!this.open) return html``;
-
     return html`
-      <div class="overlay" @click="${this._handleOverlayClick}">
-        <div class="modal" @click="${this._stopPropagation}">
+      <div class="overlay">
+        <div class="modal">
           <div class="modal-header">
             <h2 class="title">
               ${this.isSignUp ? "Create Account" : "Sign In"}
             </h2>
-            <p class="subtitle">
-              ${this.isSignUp
-                ? "Create your account to access the PowerPoint automation service"
-                : "Authentication required to access the PowerPoint automation service"}
-            </p>
+            <p class="subtitle">Sign in to open your Diamyn workspace.</p>
           </div>
 
           <!-- Social Auth Buttons -->
@@ -120,7 +119,9 @@ export class AuthModal extends LitElement {
               />
             </div>
 
-            ${this.error ? html` <div class="error">${this.error}</div> ` : ""}
+            ${this.error
+              ? html` <div class="error" role="alert">${this.error}</div> `
+              : ""}
 
             <div class="actions">
               <button
@@ -155,41 +156,6 @@ export class AuthModal extends LitElement {
     `;
   }
 
-  show(): Promise<void> {
-    return new Promise((resolve, reject) => {
-      this.open = true;
-      this.email = "";
-      this.password = "";
-      this.displayName = "";
-      this.error = "";
-      this.loading = false;
-      this.isSignUp = false;
-
-      this._resolve = resolve;
-      this._reject = reject;
-    });
-  }
-
-  hide() {
-    this.open = false;
-    if (this._reject) {
-      this._reject(new Error("Authentication cancelled"));
-    }
-  }
-
-  private _resolve?: () => void;
-  private _reject?: (error: Error) => void;
-
-  private _handleOverlayClick(e: Event) {
-    // Prevent closing the modal by clicking outside - authentication is required
-    // Users must sign in to proceed
-    e.stopPropagation();
-  }
-
-  private _stopPropagation(e: Event) {
-    e.stopPropagation();
-  }
-
   private _handleDisplayNameInput(e: Event) {
     this.displayName = (e.target as HTMLInputElement).value;
   }
@@ -208,193 +174,61 @@ export class AuthModal extends LitElement {
     this.displayName = "";
   }
 
-  private async _handleGoogleSignIn() {
-    this.loading = true;
-    this.error = "";
-
-    // Dispatch auth started event
-    this.dispatchEvent(new CustomEvent("auth-started", { bubbles: true }));
-
-    try {
-      await this.authService.signInWithGoogle();
-
-      // Dispatch auth completed event
-      this.dispatchEvent(new CustomEvent("auth-completed", { bubbles: true }));
-
-      if (this._resolve) {
-        this._resolve();
-      }
-      this.open = false;
-    } catch (error: any) {
-      console.error("Google sign in error:", error);
-      this.error = this._getErrorMessage(error);
-    } finally {
-      this.loading = false;
-    }
+  private _handleGoogleSignIn() {
+    return this.signIn(() =>
+      signInWithPopup(this.auth, new GoogleAuthProvider()),
+    );
   }
 
-  private async _handleSubmit(e: Event) {
-    e.preventDefault();
-
-    if (this.isSignUp) {
-      if (!this.displayName || !this.email || !this.password) {
-        this.error = "Please fill in all fields";
-        return;
-      }
-    } else {
-      if (!this.email || !this.password) {
-        this.error = "Please enter email and password";
-        return;
-      }
-    }
-
-    this.loading = true;
-    this.error = "";
-
-    // Dispatch auth started event
-    this.dispatchEvent(new CustomEvent("auth-started", { bubbles: true }));
-
-    try {
+  private _handleSubmit(event: SubmitEvent) {
+    event.preventDefault();
+    return this.signIn(async () => {
       if (this.isSignUp) {
-        await this.authService.signUpWithEmail(
+        const { user } = await createUserWithEmailAndPassword(
+          this.auth,
           this.email,
           this.password,
-          this.displayName,
         );
+        await updateProfile(user, { displayName: this.displayName });
       } else {
-        await this.authService.signInWithEmail(this.email, this.password);
+        await signInWithEmailAndPassword(this.auth, this.email, this.password);
       }
-
-      // Dispatch auth completed event
-      this.dispatchEvent(new CustomEvent("auth-completed", { bubbles: true }));
-
-      if (this._resolve) {
-        this._resolve();
-      }
-      this.open = false;
-    } catch (error: any) {
-      console.error("Auth error:", error);
-      this.error = this._getErrorMessage(error);
-    } finally {
-      this.loading = false;
-    }
-  }
-
-  private _parsePasswordRequirements(errorMessage: string): string[] {
-    // Extract requirements from Firebase error message
-    const requirementsMatch = errorMessage.match(/\[([^\]]+)\]/);
-    if (!requirementsMatch) return [];
-
-    const requirements = requirementsMatch[1]
-      .split(", ")
-      .map((req) => req.trim());
-
-    // Map technical requirements to user-friendly messages
-    return requirements.map((req) => {
-      if (req.includes("at least 6 characters")) {
-        return "At least 6 characters long";
-      }
-      if (req.includes("lower case character")) {
-        return "Include a lowercase letter (a-z)";
-      }
-      if (req.includes("upper case character")) {
-        return "Include an uppercase letter (A-Z)";
-      }
-      if (req.includes("non-alphanumeric character")) {
-        return "Include a special character (!@#$%^&*)";
-      }
-      if (req.includes("numeric character")) {
-        return "Include a number (0-9)";
-      }
-      // Return original requirement if no mapping found
-      return req
-        .replace("Password must contain ", "")
-        .replace("Password must ", "");
     });
   }
 
-  private _getErrorMessage(error: any): string {
-    if (error.code) {
-      switch (error.code) {
-        // Email/Password specific errors
-        case "auth/invalid-email":
-          return "Please enter a valid email address";
-        case "auth/user-disabled":
-          return "This account has been disabled. Please contact support for assistance.";
-        case "auth/user-not-found":
-          return "No account found with this email address. Please check your email or sign up for a new account.";
-        case "auth/wrong-password":
-          return "Incorrect password. Please try again or reset your password.";
-        case "auth/email-already-in-use":
-          return "An account already exists with this email. Please sign in instead.";
-        case "auth/weak-password":
-          return "Password should be at least 6 characters long. Please choose a stronger password.";
-        case "auth/operation-not-allowed":
-          return "Email/password sign-in is currently disabled. Please try a different sign-in method.";
-        case "auth/password-does-not-meet-requirements":
-          const requirements = this._parsePasswordRequirements(error.message);
-          if (requirements.length > 0) {
-            return `Your password must meet these requirements:\n• ${requirements.join("\n• ")}`;
-          }
-          return "Password should be at least 6 characters long. Please choose a stronger password.";
-        // Network and connectivity errors
-        case "auth/network-request-failed":
-          return "Network connection failed. Please check your internet connection and try again.";
-        case "auth/too-many-requests":
-          return "Too many failed attempts. Please wait a few minutes before trying again.";
-        case "auth/timeout":
-          return "The request timed out. Please check your connection and try again.";
-
-        // Pop-up and social auth errors
-        case "auth/popup-closed-by-user":
-          return "Sign-in was cancelled. Please try again when ready.";
-        case "auth/cancelled-popup-request":
-          return "Another sign-in popup is already open. Please close it and try again.";
-        case "auth/popup-blocked":
-          return "Sign-in popup was blocked by your browser. Please enable popups for this site and try again.";
-        case "auth/account-exists-with-different-credential":
-          return "An account already exists with the same email address but different sign-in method. Please use your original sign-in method.";
-
-        // Token and session errors
-        case "auth/invalid-credential":
-          return "The sign-in credentials are invalid or have expired. Please try again.";
-        case "auth/expired-action-code":
-          return "This action code has expired. Please request a new one.";
-        case "auth/invalid-action-code":
-          return "This action code is invalid. It may have already been used.";
-
-        // Generic Firebase errors
-        case "auth/internal-error":
-          return "An internal error occurred. Please try again later.";
-        case "auth/invalid-api-key":
-          return "Configuration error. Please contact support.";
-
-        default:
-          // Try to make the default Firebase message more user-friendly
-          if (error.message && error.message.includes("Firebase")) {
-            return "A technical error occurred. Please try again or contact support if the problem persists.";
-          }
-          return (
-            error.message || "An unexpected error occurred. Please try again."
-          );
-      }
+  private async signIn(action: () => Promise<unknown>) {
+    if (this.loading) return;
+    this.loading = true;
+    this.error = "";
+    try {
+      await action();
+    } catch (error) {
+      const code =
+        error && typeof error === "object" && "code" in error
+          ? String(error.code)
+          : "";
+      this.error =
+        messages[code] ??
+        "Could not sign in. Check your details and try again.";
+    } finally {
+      this.loading = false;
     }
-
-    // Handle non-Firebase errors
-    if (error.message) {
-      // Check for common patterns and provide user-friendly messages
-      if (error.message.toLowerCase().includes("network")) {
-        return "Network connection issue. Please check your internet and try again.";
-      }
-      if (error.message.toLowerCase().includes("permission")) {
-        return "You do not have permission to perform this action.";
-      }
-      if (error.message.toLowerCase().includes("not found")) {
-        return "The requested resource was not found.";
-      }
-      return error.message;
-    }
-
-    return "An unexpected error occurred. Please try again or contact support.";
   }
 }
+
+const messages: Record<string, string> = {
+  "auth/invalid-email": "Enter a valid email address.",
+  "auth/invalid-credential": "Check your email address and password.",
+  "auth/email-already-in-use":
+    "This email is already registered. Sign in instead.",
+  "auth/weak-password":
+    "Choose a stronger password with at least six characters.",
+  "auth/password-does-not-meet-requirements":
+    "Choose a password that meets the project password policy.",
+  "auth/operation-not-allowed":
+    "This sign-in method is disabled. Try another method.",
+  "auth/network-request-failed": "Check your connection and try again.",
+  "auth/too-many-requests": "Too many attempts. Try again in a few minutes.",
+  "auth/popup-closed-by-user": "Google sign-in was cancelled.",
+  "auth/popup-blocked": "Allow pop-ups to sign in with Google.",
+};

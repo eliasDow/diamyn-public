@@ -1,25 +1,24 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { StorageService } from "../../storage.js";
 import { ApiCore } from "../core.js";
 import { HttpError, fetchWithTimeout, retry } from "../http.js";
 
-const auth = vi.hoisted(() => ({
-  isAuthenticated: vi.fn(),
-  getIdToken: vi.fn(),
-  getFreshIdToken: vi.fn(),
-}));
-vi.mock("../../auth.js", () => ({ AuthService: { getInstance: () => auth } }));
-vi.mock("../../storage.js", () => ({
-  StorageService: { getAuth: vi.fn(), setAuth: vi.fn(), clearAuth: vi.fn() },
-}));
+const { auth, getIdToken } = vi.hoisted(() => {
+  const getIdToken = vi.fn();
+  const auth: { currentUser: { getIdToken: typeof getIdToken } | null } = {
+    currentUser: null,
+  };
+  return { auth, getIdToken };
+});
+vi.mock("../../../config/firebase.js", () => ({ auth }));
 const fetchMock = vi.fn<typeof fetch>();
 
 beforeEach(() => {
   vi.resetAllMocks();
   vi.stubGlobal("fetch", fetchMock);
-  auth.isAuthenticated.mockReturnValue(true);
-  auth.getIdToken.mockResolvedValue("original-token");
-  auth.getFreshIdToken.mockResolvedValue("refreshed-token");
+  auth.currentUser = { getIdToken };
+  getIdToken.mockImplementation(async (refresh) =>
+    refresh ? "refreshed-token" : "original-token",
+  );
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -59,10 +58,10 @@ describe("API authentication", () => {
       "Bearer original-token",
       "Bearer refreshed-token",
     ]);
-    expect(auth.getFreshIdToken).toHaveBeenCalledOnce();
+    expect(getIdToken.mock.calls).toEqual([[false], [true]]);
   });
 
-  it("clears rejected credentials and does not retry a 401", async () => {
+  it("stops after a single refresh on repeated 401 responses", async () => {
     fetchMock.mockImplementation(
       async () => new Response("{}", { status: 401 }),
     );
@@ -70,28 +69,21 @@ describe("API authentication", () => {
       ApiCore.authenticatedFetch("/data", { maxRetries: 3 }),
     ).rejects.toThrow("Authentication failed");
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(StorageService.clearAuth).toHaveBeenCalled();
+    expect(getIdToken).toHaveBeenCalledTimes(2);
   });
 
-  it("does not trust a cached bearer token after sign-out", async () => {
-    auth.isAuthenticated.mockReturnValue(false);
-    vi.mocked(StorageService.getAuth).mockReturnValue("Bearer stale");
+  it("makes no request after sign-out", async () => {
+    auth.currentUser = null;
     await expect(ApiCore.authenticatedFetch("/data")).rejects.toThrow(
       "Authentication failed",
     );
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("supports explicit Basic credentials for the legacy admin flow", async () => {
-    auth.isAuthenticated.mockReturnValue(false);
-    vi.mocked(StorageService.getAuth).mockReturnValue("Basic fixture");
-    expect(await ApiCore.getAuthHeader()).toBe("Basic fixture");
-  });
-
   it("allows public requests without accessing authentication", async () => {
     fetchMock.mockResolvedValue(new Response("{}"));
     await ApiCore.baseFetch("/public");
-    expect(auth.isAuthenticated).not.toHaveBeenCalled();
+    expect(getIdToken).not.toHaveBeenCalled();
     expect(
       new Headers(fetchMock.mock.calls[0][1]?.headers).has("Authorization"),
     ).toBe(false);

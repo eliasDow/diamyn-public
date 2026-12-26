@@ -17,17 +17,6 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       outDir: mode === "production" ? "dist/ppt" : "dist",
-      rollupOptions: {
-        input: {
-          main: "index.html",
-          chat: "chat.html",
-        },
-        output: {
-          assetFileNames: "assets/[name]-[hash][extname]",
-          chunkFileNames: "assets/[name]-[hash].js",
-          entryFileNames: "assets/[name]-[hash].js",
-        },
-      },
     },
   };
 });

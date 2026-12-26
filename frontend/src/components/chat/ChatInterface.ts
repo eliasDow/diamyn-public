@@ -1,6 +1,5 @@
 import { LitElement, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { apiService } from "../../services/api-service.js";
 import { registerUploadedFile } from "../../services/api/files.js";
 import {
   ConversationsApi,
@@ -12,7 +11,6 @@ import type {
   TagContent,
 } from "../../services/api/tag-chat.js";
 import { addConversationToUserWorkspace } from "../../services/api/userWorkspace.js";
-import { AuthService } from "../../services/auth.js";
 import { MessageService } from "../../services/chat/MessageService.js";
 import { ConversationService } from "../../services/conversation.service.js";
 import { DragDropService } from "../../services/drag-drop.service.js";
@@ -30,14 +28,12 @@ import type {
   TagChatTableCell,
   TagChatTextDiff,
 } from "../../types.js";
-import "../auth/AuthModal.js";
 import "../ui/Button.js";
 import "../ui/ChartActionModal.js";
 import "../ui/ConversationDropdown.js";
 import "../ui/EmptyState.js";
 import "../ui/FeatureIndicator.js";
 import "../ui/LoadingIndicator.js";
-import "../ui/ProgressIndicator.js";
 import "../ui/Spinner.js";
 import "../ui/TagModal.js";
 import { showToast } from "../ui/Toast.js";
@@ -70,7 +66,6 @@ interface AttachedTag {
 export class ChatInterface extends LitElement {
   // Constants
   private static readonly ATTACHMENT_LIMIT = 3;
-  private static readonly SCROLL_DELAY_MS = 10;
   @state() private messages: ChatMessage[] = [];
   @state() private inputValue = "";
   @state() private isLoading = false;
@@ -90,7 +85,6 @@ export class ChatInterface extends LitElement {
   @state() private showTagModal = false;
   @state() private showKeyboardHelp = false;
 
-  private authService = AuthService.getInstance();
   private fileUploadService = FileUploadService.getInstance();
   private navigationService = NavigationService.getInstance();
   private messageService = MessageService.getInstance();
@@ -102,21 +96,17 @@ export class ChatInterface extends LitElement {
   // Store subscription
   private unsubscribe?: () => void;
 
-  // Autoscroll management with Intersection Observer
-  private intersectionObserver?: IntersectionObserver;
-  private lastMessageElement?: HTMLElement;
-  private isUserNearBottom = true;
-
   static styles = styles;
 
-  updated(changedProps: Map<string, any>) {
-    super.updated(changedProps);
-    if (
-      (changedProps.has("active") && this.active) ||
-      changedProps.has("messages")
-    ) {
-      this._scrollToBottom("updated");
-    }
+  protected async updated(changes: Map<string, unknown>) {
+    if (!this.active || !(changes.has("messages") || changes.has("active")))
+      return;
+    const messages = this.renderRoot.querySelector<LitElement>(
+      "diamyn-chat-messages",
+    );
+    await messages?.updateComplete;
+    const container = this.renderRoot.querySelector(".messages-container");
+    if (container) container.scrollTop = container.scrollHeight;
   }
 
   async connectedCallback() {
@@ -130,23 +120,7 @@ export class ChatInterface extends LitElement {
 
     // Setup global keyboard shortcuts
     this.setupKeyboardShortcuts();
-    // Fetch latest tags and files for the workspace
-    if (this.userWorkspaceId) {
-      try {
-        await apiService.loadContentData(this.userWorkspaceId);
-      } catch (error) {
-        // Show a toast or log error, but don't block UI
-        showToast("Failed to load content data", "error");
-        console.error("Failed to load content data:", error);
-      }
-    }
-
-    await UnifiedOfficeService.initialize();
-
     this._setupDragAndDrop();
-
-    // Setup autoscroll with Intersection Observer
-    this._setupIntersectionObserver();
 
     // Restore conversation state and handle initial messages
     await this._restoreConversationState();
@@ -162,20 +136,10 @@ export class ChatInterface extends LitElement {
       this.conversationTitle = result.conversationTitle;
       this.inputValue = result.inputValue;
       this.messages = result.messages;
-      setTimeout(
-        () => this._scrollToBottom("restoreConversation"),
-        ChatInterface.SCROLL_DELAY_MS,
-      );
     } catch (error) {
       console.error(
         "🔍 ChatInterface: Error restoring conversation state:",
         error,
-      );
-      // Handle initial messages if no conversation state
-      await this._handleInitialMessage();
-      setTimeout(
-        () => this._scrollToBottom("restoreConversation_initialMessage"),
-        ChatInterface.SCROLL_DELAY_MS,
       );
     }
   }
@@ -185,12 +149,6 @@ export class ChatInterface extends LitElement {
     if (this.unsubscribe) this.unsubscribe();
     this.dragDropService?.destroy();
     this.removeKeyboardShortcuts();
-
-    // Cleanup intersection observer
-    if (this.intersectionObserver) {
-      this.intersectionObserver.disconnect();
-      this.intersectionObserver = undefined;
-    }
   }
 
   private setupKeyboardShortcuts() {
@@ -286,9 +244,6 @@ export class ChatInterface extends LitElement {
         accept=".txt,.md,.csv,.pdf,.xlsx"
         @change="${this._handleFileInputChange}"
       />
-
-      <!-- Auth Modal -->
-      <diamyn-auth-modal></diamyn-auth-modal>
 
       <!-- Tag Modal -->
       <diamyn-tag-modal
@@ -479,9 +434,6 @@ export class ChatInterface extends LitElement {
     finalMessages[finalMessages.length - 1] = updatedStreamingMessage;
     this.messages = finalMessages;
 
-    // Scroll to bottom to show the new messages immediately
-    setTimeout(() => this._scrollToBottom(), ChatInterface.SCROLL_DELAY_MS);
-
     // Clear input, files, and attachments with smooth transition
     this.inputValue = "";
     this.files = [];
@@ -501,13 +453,6 @@ export class ChatInterface extends LitElement {
   ) {
     try {
       this.isLoading = true;
-
-      // Firebase handles auth state automatically
-
-      // Ensure authentication
-      if (!this.authService.isAuthenticated()) {
-        await this._requireAuthentication();
-      }
 
       // Create conversation if this is the first message
       if (!this.conversationId) {
@@ -588,21 +533,14 @@ export class ChatInterface extends LitElement {
           ? error.message
           : "Something went wrong. Please try again.";
 
-      // Add retry button to toast for non-auth errors
-      if (errorMessage.includes("Authentication")) {
-        await this._requireAuthentication();
-        showToast(errorMessage, "error");
-      } else {
-        this._showErrorWithRetry(
-          errorMessage,
-          userMessage,
-          attachedFiles,
-          attachedTags,
-        );
-      }
+      this._showErrorWithRetry(
+        errorMessage,
+        userMessage,
+        attachedFiles,
+        attachedTags,
+      );
     } finally {
       this.isLoading = false;
-      this._scrollToBottom();
     }
   }
 
@@ -1207,25 +1145,6 @@ export class ChatInterface extends LitElement {
     return summaryParts.join(" ");
   }
 
-  private async _requireAuthentication() {
-    const modal =
-      this.shadowRoot &&
-      (this.shadowRoot.querySelector("diamyn-auth-modal") as any);
-    if (modal) {
-      try {
-        const credentials = await modal.show();
-        await this.authService.signInWithEmail(
-          credentials.username,
-          credentials.password,
-        );
-        showToast("Authentication successful", "success");
-      } catch (error) {
-        showToast("Authentication failed", "error");
-        throw error;
-      }
-    }
-  }
-
   private _showErrorWithRetry(
     errorMessage: string,
     userMessage: string,
@@ -1457,119 +1376,6 @@ export class ChatInterface extends LitElement {
     });
   }
 
-  /**
-   * Setup Intersection Observer for reliable autoscroll
-   */
-  private _setupIntersectionObserver() {
-    this.updateComplete.then(() => {
-      const messagesContainer = this.shadowRoot?.querySelector(
-        ".messages-container",
-      ) as HTMLElement;
-      if (!messagesContainer) {
-        console.warn("📜 [Autoscroll] Messages container not found");
-        return;
-      }
-
-      // Create intersection observer to watch last message visibility
-      this.intersectionObserver = new IntersectionObserver(
-        (entries) => {
-          entries.forEach((entry) => {
-            // If last message is visible, user is near bottom
-            this.isUserNearBottom = entry.isIntersecting;
-          });
-        },
-        {
-          root: messagesContainer,
-          rootMargin: "0px 0px -50px 0px", // Trigger when within 50px of bottom
-          threshold: 0.1,
-        },
-      );
-
-      // Watch for new messages and scroll to them
-      this._watchForNewMessages();
-    });
-  }
-
-  /**
-   * Watch for new messages and auto-scroll to them
-   */
-  private _watchForNewMessages() {
-    // Use updated() lifecycle to detect when messages change
-    let previousMessageCount = this.messages.length;
-
-    const checkForNewMessages = () => {
-      if (this.messages.length > previousMessageCount) {
-        this._scrollToLatestMessage();
-        previousMessageCount = this.messages.length;
-      }
-    };
-
-    // Use requestAnimationFrame to check after renders
-    const observer = new MutationObserver(() => {
-      requestAnimationFrame(checkForNewMessages);
-    });
-
-    // Observe the entire component for changes
-    observer.observe(this, {
-      childList: true,
-      subtree: true,
-      attributes: false,
-    });
-  }
-
-  /**
-   * Scroll to the latest message if user was near bottom
-   */
-  private _scrollToLatestMessage() {
-    if (!this.isUserNearBottom) {
-      return;
-    }
-
-    requestAnimationFrame(() => {
-      const messagesContainer = this.shadowRoot?.querySelector(
-        ".messages-container",
-      ) as HTMLElement;
-      if (!messagesContainer) return;
-
-      // Find the last message element
-      const chatMessages = this.shadowRoot?.querySelector(
-        "diamyn-chat-messages",
-      );
-      if (!chatMessages) return;
-
-      // Scroll to bottom of container
-      messagesContainer.scrollTo({
-        top: messagesContainer.scrollHeight,
-        behavior: "smooth",
-      });
-
-      // Update last message element for intersection observer
-      setTimeout(() => {
-        const lastMessage = chatMessages.shadowRoot?.querySelector(
-          ":scope > *:last-child",
-        ) as HTMLElement;
-        if (lastMessage && lastMessage !== this.lastMessageElement) {
-          if (this.lastMessageElement && this.intersectionObserver) {
-            this.intersectionObserver.unobserve(this.lastMessageElement);
-          }
-          this.lastMessageElement = lastMessage;
-          if (this.intersectionObserver) {
-            this.intersectionObserver.observe(lastMessage);
-          }
-        }
-      }, 100);
-    });
-  }
-
-  private _scrollToBottom(_trigger: string = "manual") {
-    // Force scroll regardless of user position (for manual triggers)
-    const wasNearBottom = this.isUserNearBottom;
-    this.isUserNearBottom = true;
-    this._scrollToLatestMessage();
-    this.isUserNearBottom = wasNearBottom;
-  }
-
-  // Public method that can be called from parent component
   public async refreshConversation() {
     await this._restoreConversationState();
   }
@@ -1590,12 +1396,6 @@ export class ChatInterface extends LitElement {
 
     // Update the dropdown to reflect new conversation
     this._updateDropdown();
-
-    // Scroll to bottom to show empty state
-    setTimeout(
-      () => this._scrollToBottom("startNewConversation"),
-      ChatInterface.SCROLL_DELAY_MS,
-    );
   }
 
   private _updateDropdown() {
@@ -1606,105 +1406,6 @@ export class ChatInterface extends LitElement {
     );
   }
 
-  private async _handleInitialMessage() {
-    // Check if there's an initial message from the landing page
-    const initialMessageData = this.navigationService.getInitialMessage();
-    const initialFiles = this.navigationService.getInitialFiles();
-
-    if (initialMessageData || initialFiles) {
-      // Start loading state immediately for smooth transition
-      this.isLoading = true;
-
-      // Handle initial files - add them as sent messages
-      const newMessages = [...this.messages];
-      let deserializedFiles: FileUploadType[] = [];
-      if (initialFiles) {
-        deserializedFiles =
-          this.fileUploadService.deserializeFilesFromStorage(initialFiles);
-        for (const fileUpload of deserializedFiles) {
-          const extension = fileUpload.name.slice(
-            fileUpload.name.lastIndexOf("."),
-          );
-          const fileMessage = {
-            role: "user" as const,
-            content: {
-              text: `Uploaded file: ${fileUpload.name}`,
-            },
-            timestamp: new Date(),
-            type: "file" as const,
-            fileInfo: {
-              name: fileUpload.name,
-              size: fileUpload.size,
-              type: fileUpload.file.type,
-              extension: extension,
-              gcsUrl: fileUpload.gcsUrl,
-            },
-          };
-          newMessages.push(fileMessage);
-        }
-        // Don't store files in the upload box since they're now displayed as messages
-      }
-
-      // Handle initial message - add it as a sent message
-      if (initialMessageData) {
-        const userMessage = {
-          role: "user" as const,
-          content: {
-            text: initialMessageData.content,
-          },
-          timestamp: new Date(),
-          type: "text" as const,
-        };
-        newMessages.push(userMessage);
-
-        // Update messages to show user message as already sent
-        this.messages = newMessages;
-
-        // Scroll to bottom to show the new message
-        setTimeout(
-          () => this._scrollToBottom("handleInitialMessage"),
-          ChatInterface.SCROLL_DELAY_MS,
-        );
-
-        if (initialMessageData.sendImmediately) {
-          // Send the message immediately without setting input value
-          setTimeout(() => {
-            this._sendStoredMessage(
-              initialMessageData.content,
-              deserializedFiles,
-              [],
-            );
-          }, 0);
-        } else {
-          // Legacy behavior - set input and send after delay
-          this.inputValue = initialMessageData.content;
-          this.files = deserializedFiles;
-
-          // Store conversation state after setting input
-          this._storeConversationStateToStorage();
-
-          setTimeout(() => {
-            this._sendMessage();
-          }, 100);
-        }
-      } else if (initialFiles) {
-        // Files only, no text message
-        this.messages = newMessages;
-
-        // Scroll to bottom to show the new messages
-        setTimeout(
-          () => this._scrollToBottom("handleInitialMessage"),
-          ChatInterface.SCROLL_DELAY_MS,
-        );
-
-        setTimeout(() => {
-          this._sendStoredMessage("", deserializedFiles, []);
-        }, 0);
-      }
-    }
-  }
-
-  // Utility methods for attachment management
   private _checkAttachmentLimit(): boolean {
     const totalItems = this.attachedFiles.length + this.attachedTags.length;
     if (totalItems >= ChatInterface.ATTACHMENT_LIMIT) {

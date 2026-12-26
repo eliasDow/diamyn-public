@@ -4,7 +4,6 @@ import { MessageService } from "../../services/chat/MessageService.js";
 import type { ChatMessage, TagChatSemanticData } from "../../types.js";
 import "../ui/EmptyState.js";
 import "../ui/LoadingIndicator.js";
-import "../ui/ProgressIndicator.js";
 import "./ChatMessage.js";
 import { styles } from "./ChatMessages.styles.js";
 import "./TableWithActions.js";
@@ -288,32 +287,4 @@ export class ChatMessages extends LitElement {
     this.perMessageTextDiffsExpanded.set(messageIndex, !current);
     this.requestUpdate();
   }
-
-  /**
-   * Clear text refinements state when switching conversations
-   */
-  clearTextRefinementsState(): void {
-    this.perMessageTextRefinementsExpanded.clear();
-  }
-
-  /**
-   * Clear tables state when switching conversations
-   */
-  clearTablesState(): void {
-    this.perMessageTablesExpanded.clear();
-  }
-
-  /**
-   * Clear charts state when switching conversations
-   */
-  clearChartsState(): void {
-    this.perMessageChartsExpanded.clear();
-  }
-
-  /**
-   * Scroll methods kept for compatibility but autoscroll now handled by ChatInterface
-   */
-  scrollToBottom(): void {}
-
-  scrollToBottomSmooth(): void {}
 }

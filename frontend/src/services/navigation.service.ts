@@ -21,28 +21,6 @@ export class NavigationService {
     return NavigationService.instance;
   }
 
-  storeInitialMessage(message: string, sendImmediately = false): void {
-    if (message.trim()) {
-      const messageData = {
-        content: message.trim(),
-        sendImmediately,
-      };
-      const key = getPresentationContext().createStorageKey(
-        "diamyn-initial-message",
-      );
-      sessionStorage.setItem(key, JSON.stringify(messageData));
-    }
-  }
-
-  storeInitialFiles(serializedFiles: string): void {
-    if (serializedFiles) {
-      const key = getPresentationContext().createStorageKey(
-        "diamyn-initial-files",
-      );
-      sessionStorage.setItem(key, serializedFiles);
-    }
-  }
-
   storeCurrentFiles(serializedFiles: string): void {
     const key = getPresentationContext().createStorageKey(
       "diamyn-current-files",
@@ -94,7 +72,6 @@ export class NavigationService {
         );
         return null;
       }
-    } else {
     }
     return null;
   }
@@ -130,7 +107,6 @@ export class NavigationService {
           error,
         );
       }
-    } else {
     }
     return null;
   }
@@ -142,55 +118,9 @@ export class NavigationService {
     sessionStorage.removeItem(key);
   }
 
-  getInitialMessage(): { content: string; sendImmediately: boolean } | null {
-    const key = getPresentationContext().createStorageKey(
-      "diamyn-initial-message",
-    );
-    const messageData = sessionStorage.getItem(key);
-    if (messageData) {
-      sessionStorage.removeItem(key);
-      try {
-        // Try to parse as new format first
-        const parsed = JSON.parse(messageData);
-        if (typeof parsed === "object" && parsed.content) {
-          return parsed;
-        }
-        // Fall back to old format (plain string)
-        return { content: parsed, sendImmediately: false };
-      } catch (error) {
-        // Handle legacy plain string format
-        return { content: messageData, sendImmediately: false };
-      }
-    }
-    return null;
-  }
-
-  getInitialFiles(): string | null {
-    const key = getPresentationContext().createStorageKey(
-      "diamyn-initial-files",
-    );
-    const files = sessionStorage.getItem(key);
-    if (files) {
-      sessionStorage.removeItem(key);
-    }
-    return files;
-  }
-
   clearStoredData(): void {
-    sessionStorage.removeItem("diamyn-initial-message");
-    sessionStorage.removeItem("diamyn-initial-files");
-    sessionStorage.removeItem("diamyn-current-files");
-    sessionStorage.removeItem("diamyn-current-conversation-state");
-    sessionStorage.removeItem("diamyn-selected-conversation");
-  }
-
-  navigateToChat(): void {
-    window.location.href =
-      process.env.NODE_ENV === "production" ? "/ppt/chat.html" : "chat.html";
-  }
-
-  navigateToHome(): void {
-    window.location.href =
-      process.env.NODE_ENV === "production" ? "/ppt/index.html" : "index.html";
+    this.clearCurrentFiles();
+    this.clearCurrentConversationState();
+    this.clearSelectedConversation();
   }
 }

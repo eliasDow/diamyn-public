@@ -8,7 +8,7 @@ from pydantic import ValidationError
 from werkzeug.exceptions import HTTPException, ServiceUnavailable
 
 from diamyn.api import conversations, proposals, sources, workspaces
-from diamyn.api.auth import Identity, authenticated
+from diamyn.api.auth import Identity
 from diamyn.config import Settings
 from diamyn.jobs.runner import BusyError, Runner
 from diamyn.proposals.generate import GenerateProposal
@@ -49,12 +49,6 @@ def create_app(settings: Settings | None = None, *, model=None, identity=None) -
     @app.get("/healthz")
     def health():
         return jsonify(status="ok")
-
-    @app.get("/users/access-status")
-    @authenticated
-    def access_status():
-        # The retired access-code program is not a gate on the source release.
-        return jsonify(hasAccess=True, accessTier="standard")
 
     @app.errorhandler(HTTPException)
     def http_error(error):

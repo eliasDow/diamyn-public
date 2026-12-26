@@ -1,8 +1,5 @@
-// ABOUTME: Core API utilities for authentication, retries, error handling, and base fetch operations
-// ABOUTME: Shared infrastructure used by all domain-specific API services
-
 import { API_CONFIG } from "../../constants.js";
-import { StorageService } from "../storage.js";
+import { auth } from "../../config/firebase.js";
 import { HttpError, fetchWithTimeout, requireSuccess, retry } from "./http.js";
 
 export interface ApiRequestOptions extends RequestInit {
@@ -12,46 +9,9 @@ export interface ApiRequestOptions extends RequestInit {
 }
 
 export class ApiCore {
-  static async getAuthHeader(
-    forceRefresh: boolean = false,
-  ): Promise<string | null> {
-    // First check if user is authenticated with Firebase
-    const { AuthService } = await import("../auth.js");
-    const authService = AuthService.getInstance();
-    const isAuthenticated = authService.isAuthenticated();
-
-    if (isAuthenticated) {
-      // For Firebase users, get Bearer token (fresh if requested)
-      const token = forceRefresh
-        ? await authService.getFreshIdToken()
-        : await authService.getIdToken();
-      const authHeader = token ? `Bearer ${token}` : null;
-
-      // Clear any cached Basic auth that might interfere
-      const cachedAuth = StorageService.getAuth();
-      if (cachedAuth && cachedAuth.startsWith("Basic ")) {
-        StorageService.clearAuth();
-      }
-
-      // Cache the Bearer token
-      if (authHeader && authHeader.startsWith("Bearer ")) {
-        StorageService.setAuth(authHeader);
-      }
-
-      return authHeader;
-    }
-
-    // For non-Firebase users, try cached auth (Basic auth for admin operations)
-    const cachedAuth = StorageService.getAuth();
-    if (cachedAuth && cachedAuth.startsWith("Basic ")) {
-      return cachedAuth;
-    }
-
-    return null;
-  }
-
-  static clearAuth(): void {
-    StorageService.clearAuth();
+  private static async getAuthHeader(forceRefresh = false) {
+    const token = await auth?.currentUser?.getIdToken(forceRefresh);
+    return token ? `Bearer ${token}` : null;
   }
 
   /**
@@ -133,7 +93,6 @@ export class ApiCore {
       return await retry(
         async () => {
           const headers = new Headers(init.headers);
-          headers.set("ngrok-skip-browser-warning", "true");
           const token = authenticated ? await this.getAuthHeader() : null;
           if (authenticated && !token)
             throw new HttpError(401, "Authentication required");
@@ -148,7 +107,6 @@ export class ApiCore {
               headers.set("Authorization", freshToken);
               response = await send();
             }
-            if (response.status === 401) this.clearAuth();
           }
           return requireSuccess(response);
         },

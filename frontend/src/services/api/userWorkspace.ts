@@ -6,7 +6,7 @@ export async function fetchOrCreateUserWorkspace(
   userId: string,
   fileHash: string,
   fileName: string,
-) {
+): Promise<{ id: string }> {
   // POST /userWorkspaces/fetch-or-create
   const response = await ApiCore.authenticatedFetch(
     `${ENDPOINTS.USER_WORKSPACES}/fetch-or-create`,
@@ -16,8 +16,11 @@ export async function fetchOrCreateUserWorkspace(
       body: JSON.stringify({ userId, fileHash, fileName }),
     },
   );
-  if (!response.ok) throw new Error("Failed to fetch or create UserWorkspace");
-  return response.json();
+  const workspace = await response.json();
+  if (!workspace || typeof workspace.id !== "string" || !workspace.id) {
+    throw new Error("Missing workspace ID");
+  }
+  return workspace;
 }
 
 export async function addConversationToUserWorkspace(

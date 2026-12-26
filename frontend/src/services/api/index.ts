@@ -1,10 +1,6 @@
 // Core infrastructure
 export * from "./core.js";
 
-// Authentication
-export * from "./auth.js";
-export * from "./early-access.js";
-
 // Business domain APIs
 export * from "./autocomplete.js";
 export * from "./conversations.js";

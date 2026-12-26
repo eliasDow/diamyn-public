@@ -5,7 +5,6 @@ export default defineConfig({
   test: {
     globals: true,
     environment: "jsdom",
-    setupFiles: ["./src/services/api/__tests__/setup.ts"],
   },
   resolve: {
     alias: {

@@ -2,7 +2,6 @@ import { showToast } from "../components/ui/Toast.js";
 import type { ChatMessage } from "../types.js";
 import { ConversationsApi } from "./api/conversations.js";
 import { addConversationToUserWorkspace } from "./api/userWorkspace.js";
-import { AuthService } from "./auth.js";
 import { MessageService } from "./chat/MessageService.js";
 import { NavigationService } from "./navigation.service.js";
 import { UnifiedOfficeService } from "./unified-office-service.js";
@@ -18,7 +17,6 @@ export class ConversationService {
   private static instance: ConversationService;
   private navigationService = NavigationService.getInstance();
   private messageService = MessageService.getInstance();
-  private authService = AuthService.getInstance();
 
   static getInstance(): ConversationService {
     if (!ConversationService.instance) {
@@ -252,33 +250,6 @@ export class ConversationService {
    */
   clearSelectedConversation(): void {
     this.navigationService.clearSelectedConversation();
-  }
-
-  // ========================================
-  // ENHANCED FUNCTIONALITY FROM CONVERSATION MANAGER
-  // ========================================
-
-  /**
-   * Ensures user is authenticated before proceeding
-   */
-  async ensureAuthentication(authModalRef?: any): Promise<void> {
-    if (!this.authService.isAuthenticated()) {
-      if (authModalRef) {
-        try {
-          const credentials = await authModalRef.show();
-          await this.authService.signInWithEmail(
-            credentials.username,
-            credentials.password,
-          );
-          showToast("Authentication successful", "success");
-        } catch (error) {
-          showToast("Authentication failed", "error");
-          throw error;
-        }
-      } else {
-        throw new Error("Authentication required but no modal available");
-      }
-    }
   }
 
   /**
