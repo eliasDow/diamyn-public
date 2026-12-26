@@ -80,7 +80,7 @@ This backend uses a fixed generation workflow. It does not claim autonomous agen
 
 - [Product notes](docs/PRODUCT.md)
 - [Model behavior and limitations](docs/LLM-DESIGN.md)
-- [Rewrite and verification notes](docs/WORKLOG.md)
+- [Review checklist](docs/TODO.md)
 - [Source provenance and licensing](docs/PROVENANCE.md)
 
 No repository-wide open-source license has been selected. See the provenance notes for the original licensing context.
