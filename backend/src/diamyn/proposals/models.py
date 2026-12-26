@@ -1,15 +1,23 @@
-"""Application contracts. No HTTP, storage, or provider SDK objects belong here."""
+"""Snapshot, model output and review contracts for a single proposal."""
 
 from typing import Annotated, Literal
 
 from pydantic import Field, StrictInt, StrictStr, model_validator
 
 from diamyn.contracts import Contract, Identifier, Index, Text
+from diamyn.proposals.table_data import check_dimensions
 
 
-class Shape(Contract):
+class Target(Contract):
     slide_id: Annotated[StrictInt, Field(ge=0)]
     shape_id: Annotated[StrictInt, Field(ge=0)]
+
+    @property
+    def key(self) -> tuple[int, int]:
+        return self.slide_id, self.shape_id
+
+
+class Shape(Target):
     kind: Literal["table", "chart", "text"]
     cells: list[list[Text]] = Field(default_factory=list)
     text: Text = ""
@@ -20,15 +28,10 @@ class Shape(Contract):
         width = len(self.cells[0]) if self.cells else 0
         if any(len(row) != width for row in self.cells):
             raise ValueError("Selected table must be rectangular")
-        if len(self.cells) * max(width, 1) > 10_000 or width > 10_000:
-            raise ValueError("Selected table exceeds 10,000 cells")
+        check_dimensions(len(self.cells), width)
         if self.kind == "text" and self.cells:
             raise ValueError("Text shapes cannot contain cells")
         return self
-
-    @property
-    def key(self):
-        return self.slide_id, self.shape_id
 
 
 class ProposalRequest(Contract):
@@ -55,15 +58,6 @@ class ProposalRequest(Contract):
 class EvidenceValue(Contract):
     value: Text
     evidence_ids: Annotated[list[Identifier], Field(min_length=1, max_length=10)]
-
-
-class Target(Contract):
-    slide_id: Annotated[StrictInt, Field(ge=0)]
-    shape_id: Annotated[StrictInt, Field(ge=0)]
-
-    @property
-    def key(self):
-        return self.slide_id, self.shape_id
 
 
 class CellChange(Target):

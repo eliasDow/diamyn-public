@@ -1,8 +1,107 @@
 [
-  {"name":"copy sourced revenue", "value":"120", "evidence":"Revenue 120", "reference":"source", "accepted":true},
-  {"name":"currency display normalization", "value":"$1,200", "evidence":"Revenue 1200", "reference":"source", "accepted":true},
-  {"name":"invented number", "value":"130", "evidence":"Revenue 120", "reference":"source", "accepted":false},
-  {"name":"substring of another number", "value":"12", "evidence":"Revenue 120", "reference":"source", "accepted":false},
-  {"name":"missing reference", "value":"120", "evidence":"Revenue 120", "reference":"missing", "accepted":false},
-  {"name":"known limitation: wrong metric has same value", "value":"120", "evidence":"Expenses 120", "reference":"source", "accepted":true}
+  {
+    "name": "copy sourced revenue",
+    "value": "120",
+    "evidence": "Revenue 120",
+    "reference": "source",
+    "accepted": true
+  },
+  {
+    "name": "currency display normalization",
+    "value": "$1,200",
+    "evidence": "Revenue 1200",
+    "reference": "source",
+    "accepted": true
+  },
+  {
+    "name": "invented number",
+    "value": "130",
+    "evidence": "Revenue 120",
+    "reference": "source",
+    "accepted": false
+  },
+  {
+    "name": "substring of another number",
+    "value": "12",
+    "evidence": "Revenue 120",
+    "reference": "source",
+    "accepted": false
+  },
+  {
+    "name": "missing reference",
+    "value": "120",
+    "evidence": "Revenue 120",
+    "reference": "missing",
+    "accepted": false
+  },
+  {
+    "name": "sentence punctuation",
+    "value": "120",
+    "evidence": "Revenue was 120.",
+    "reference": "source",
+    "accepted": true
+  },
+  {
+    "name": "loss reported with a minus sign",
+    "value": "120",
+    "evidence": "Net income -120",
+    "reference": "source",
+    "accepted": false
+  },
+  {
+    "name": "accounting loss",
+    "value": "120",
+    "evidence": "Net income (120)",
+    "reference": "source",
+    "accepted": false
+  },
+  {
+    "name": "negative currency",
+    "value": "-$1,200",
+    "evidence": "Profit -1200",
+    "reference": "source",
+    "accepted": true
+  },
+  {
+    "name": "percentage stripped",
+    "value": "120",
+    "evidence": "Growth 120%",
+    "reference": "source",
+    "accepted": false
+  },
+  {
+    "name": "decimal truncated",
+    "value": "120",
+    "evidence": "Revenue 120.9",
+    "reference": "source",
+    "accepted": false
+  },
+  {
+    "name": "conflicting currencies",
+    "value": "€120",
+    "evidence": "Revenue $120",
+    "reference": "source",
+    "accepted": false
+  },
+  {
+    "name": "bad thousands grouping",
+    "value": "120",
+    "evidence": "Revenue 1,20",
+    "reference": "source",
+    "accepted": false
+  },
+  {
+    "name": "blank replacement",
+    "value": "",
+    "evidence": "Revenue 120",
+    "reference": "source",
+    "accepted": false
+  },
+  {
+    "name": "known limitation: wrong metric has same value",
+    "value": "120",
+    "evidence": "Expenses 120",
+    "reference": "source",
+    "accepted": true
+  }
 ]

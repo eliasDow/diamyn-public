@@ -414,3 +414,34 @@ def test_append_and_text_contracts():
 def test_invalid_requests(change):
     with pytest.raises(ValidationError):
         ProposalRequest.model_validate(domain_request().model_dump() | change)
+
+
+def test_rewrite_only_cites_its_own_text_and_updates_the_proposed_shape():
+    original = domain_request("text")
+    evidence = {
+        key: EVIDENCE["ref"] | {"document_id": "presentation", "text": "Revenue grew."}
+        for key in ("shape:1:2", "shape:1:3")
+    }
+
+    def rewrite(ref):
+        return Candidate.model_validate(
+            {
+                "edits": [
+                    {
+                        "kind": "text",
+                        "slide_id": 1,
+                        "shape_id": 2,
+                        "replacement": {
+                            "value": "Revenue rose.",
+                            "evidence_ids": [ref],
+                        },
+                    }
+                ]
+            }
+        )
+
+    with pytest.raises(ValueError, match="selected text"):
+        validate(original, rewrite("shape:1:3"), evidence)
+    proposal = validate(original, rewrite("shape:1:2"), evidence)
+    assert proposal.shapes[0].text == proposal.text_edits[0].new_text == "Revenue rose."
+    assert original.shapes[0].text == proposal.text_edits[0].old_text == "Revenue grew."

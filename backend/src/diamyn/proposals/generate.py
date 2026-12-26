@@ -4,12 +4,10 @@ import json
 from pathlib import Path
 from threading import Event
 
-from pydantic import ValidationError
-
 from diamyn.jobs.events import Progress, Publish
 from diamyn.llm.client import ModelClient
 from diamyn.llm.output import parse_json_object
-from diamyn.proposals.models import Candidate, ProposalRequest
+from diamyn.proposals.models import Candidate, Proposal, ProposalRequest
 from diamyn.proposals.validation import validate
 from diamyn.sources.retrieve import retrieve
 from diamyn.storage.documents import Documents
@@ -27,7 +25,7 @@ class GenerateProposal:
         request: ProposalRequest,
         publish: Publish = lambda _: None,
         cancelled: Event | None = None,
-    ):
+    ) -> Proposal:
         def stage(name, message):
             if cancelled is not None and cancelled.is_set():
                 raise InterruptedError("Proposal cancelled")
@@ -58,7 +56,7 @@ class GenerateProposal:
         stage("validating", "Checking targets, source references, and values")
         try:
             candidate = Candidate.model_validate(parse_json_object(output))
-        except (ValueError, ValidationError) as error:
+        except ValueError as error:
             raise ValueError("Model returned an invalid proposal") from error
         proposal = validate(request, candidate, evidence)
         if cancelled is not None and cancelled.is_set():
