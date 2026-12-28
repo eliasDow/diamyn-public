@@ -1,19 +1,7 @@
-# Provenance and publication
+# Source history and licensing
 
-This directory is a curated working-tree snapshot of the original Diamyn repositories, with cleanup applied afterward. [SOURCE-MANIFEST.json](../SOURCE-MANIFEST.json) records the source commit IDs and the major modifications.
+Diamyn began in two repositories. The [source manifest](../SOURCE-MANIFEST.json) records their original revisions and the directories used for this public snapshot. The public Git history starts with the snapshot. It excludes the old repositories' histories, signing keys, installers, user records, hosting automation, and marketing site.
 
-Included: Python application source and tests, the Lit frontend, and C# VSTO add-in source and assets.
+The Lit task pane and C# add-in come from the original product. This edition replaces the original Python service with a Flask API, local SQLite storage, and a bounded proposal agent. The current native bridge checks the target and its contents again at apply time. The sample presentation and CSV contain synthetic data.
 
-Excluded: original Git history, signing keys, certificates, generated installers, local environment files, local user records, the old marketing site, unfinished chat-framework experiments, and obsolete operational automation. The original repositories remain separate from this showcase.
-
-## Licensing
-
-The original backend repository described its code as proprietary; the frontend package metadata contained an ISC identifier. This snapshot does not infer a new license grant from that inconsistent metadata. No repository-wide open-source license has been selected. Copyright and third-party dependency licenses continue to apply.
-
-A public source repository can be shared for review without granting broad reuse rights. If the owner wants an open-source release, confirm ownership of the included source/assets and select an appropriate license before adding a repository-wide `LICENSE` file. Dependency licenses are not replaced by that choice.
-
-## Publishing this snapshot
-
-Start a fresh repository from this directory instead of making the old histories public. Review the staged file list and run the publication check before pushing. The check reports suspect paths and rule names without printing matching values. It is a limited source-tree check, not a credential-history audit or guarantee that no sensitive content exists.
-
-The showcase is published to `eliasDow/diamyn-public` at the owner's request. Publishing source does not deploy the service or restore the retired hosted product.
+The original backend described its source as proprietary. The frontend package carried an ISC identifier. No repository-wide open-source license has been selected. Third-party dependencies retain their own licenses.

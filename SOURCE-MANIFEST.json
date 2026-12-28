@@ -1,29 +1,12 @@
 {
-  "description": "Curated working-tree snapshot; no Git history, deployment automation, credentials, installers, marketing site, or chat experiments.",
+  "description": "Original Diamyn source snapshot before the public rewrite.",
   "sources": {
     "fin-sum": "c450cdd1e8f8ed9c0898f93f0da29d8aae6f9fb9",
     "diamyn-powerpoint": "f5c3a0c8fe89c02bdd3eea955f10e7af44aacf79"
   },
   "copied_files": 236,
-  "modifications": [
-    "Curated a source-only archive with no original Git history or private operational artifacts.",
-    "Extracted pure table/chart suggestion transformations, shared table representations, and prompt builders.",
-    "Added strict model JSON parsing, source-evidence instructions, provider timeouts, and provider-default safety settings.",
-    "Scoped tag processing state to a request and removed whole-job retry through an alternate execution path.",
-    "Added bounded background streaming with separate terminal results and a tested cancellable SSE decoder.",
-    "Consolidated frontend HTTP/auth handling, operation tracking, and platform adapter initialization.",
-    "Added correlated WebView2 requests and limited the native bridge to a configured application origin.",
-    "Escaped table content and sanitized rich HTML before rendering.",
-    "Enabled strict TypeScript production builds; removed unused code, verbose logs, and unused dependencies; formatted Python and TypeScript.",
-    "Enforced authenticated user storage namespaces and consistent upload URLs; removed anonymous test-environment access.",
-    "Updated vulnerable dependencies, recorded a backend dependency snapshot, and added quality CI.",
-    "Added a synthetic runnable example, product story, architecture tour, LLM design notes, setup, provenance, and SVG artwork.",
-    "Replaced the archived Python backend with one typed proposal workflow, local SQLite storage, immutable source passages, strict validation, and bounded SSE execution.",
-    "Removed competing generation engines, retired cloud-drive/admin/access-code services, and implementation-specific tests; added end-to-end API regression tests and deterministic validation cases.",
-    "Retained active task-pane wire contracts through adapters and removed direct Firestore profile writes."
-  ],
   "layout": {
-    "backend": "Rewritten backend; originally fin-sum/api",
+    "backend": "fin-sum/api (since rewritten)",
     "frontend": "diamyn-powerpoint",
     "addin": "fin-sum/redo-com/DiamynPowerPointAddIn"
   }

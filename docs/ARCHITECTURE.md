@@ -1,70 +1,51 @@
-# Architecture
+# From a linked source to a slide edit
 
-Diamyn has one backend application. Its main output is a reviewable edit proposal: selected shape IDs, the input revision, original values, proposed values, and references to immutable source passages. The backend never writes to PowerPoint.
+The agent can read selected documents and propose changes. Only the task pane can request a PowerPoint write, and it does so when the user approves an individual shape.
 
 ```mermaid
-flowchart LR
-  UI[Lit task pane] --> API[Flask routes and authentication]
-  API --> Ingest[Parse uploaded sources]
-  Ingest --> Documents[Versioned source snapshots]
-  API --> Workflow[GenerateProposal]
-  Documents --> Workflow
-  Workflow --> Model[Gemini adapter]
-  Model --> Validate[Proposal validation]
-  Validate --> Store[SQLite records]
-  Store --> API
-  API -->|Proposal / SSE progress| UI
-  UI -->|User applies edits| Host[C# WebView2 / PowerPoint COM]
+flowchart TD
+    Host["PowerPoint / C#"] -->|Selected shapes and revisions| Pane["Lit task pane"]
+    Pane -->|Tags, sources and instruction| API["Flask API"]
+    API --> Agent["Proposal agent"]
+    Agent -->|Search selected sources| Docs["Versioned passages in SQLite"]
+    Docs -->|Matching passages| Agent
+    Agent -->|Draft edits| Check["Validate targets and evidence"]
+    Check -->|Rejection feedback| Agent
+    Check -->|Save valid proposal| Review["Review changes and citations"]
+    Review -->|User approves one shape| Host
 ```
 
-## Code tour
+## 1. Capture the target
 
-All application code lives in [`backend/src/diamyn`](../backend/src/diamyn/). Read these files in order:
+[PowerPointSession](../addin/Services/PowerPointSession.cs) reads the selected shapes from the pane's document window. Each [snapshot](../addin/Services/ShapeSnapshot.cs) includes the presentation key, slide ID, shape ID, shape kind, and text or grid values. A saved deck uses a hash of its full path. An unsaved deck gets a session ID. The slide index is for display, so reordering slides leaves the target intact.
 
-1. [`app.py`](../backend/src/diamyn/app.py) constructs the model, storage, authentication, and bounded worker runner. Imports do not initialize cloud services.
-2. [`proposals/models.py`](../backend/src/diamyn/proposals/models.py) defines strict request, candidate, and proposal contracts.
-3. [`proposals/generate.py`](../backend/src/diamyn/proposals/generate.py) loads selected evidence, makes one model call, validates its output, and saves the result.
-4. [`proposals/validation.py`](../backend/src/diamyn/proposals/validation.py) checks every edit before producing a proposal. Original values come from the input snapshot.
-5. [`api/compatibility.py`](../backend/src/diamyn/api/compatibility.py) translates existing task-pane tag objects into that same workflow.
+A tag combines this snapshot with links to files. The [request builder](../frontend/src/services/chat/proposal.ts) keeps a tag's linked files specific to that tag. Files attached directly to a message apply to all selected tags. The task pane posts to `/tag-chat/stream`. A [wire adapter](../backend/src/diamyn/api/compatibility.py) converts tags into the same typed request that `/proposals` accepts.
 
-```text
-backend/
-  src/diamyn/
-    app.py                 dependency construction and error handling
-    config.py              explicit environment configuration
-    contracts.py           strict shared primitives
-    api/                   HTTP, authentication, legacy wire adapters
-    proposals/             contracts, workflow, validation, table/chart/text rules
-      prompts/             model instructions
-    sources/               ingestion, evidence selection, source contracts
-      parsers/             CSV/XLSX, text PDF
-    llm/                   model interface, Gemini adapter, strict JSON parser
-    storage/               owner-scoped SQLite records and source snapshots
-    jobs/                  progress events and bounded in-process execution
-  tests/                   domain and API regression tests
-  evals/                   deterministic validation examples and known limitations
-```
+## 2. Let the model choose what to read
 
-## Boundaries
+The [workflow](../backend/src/diamyn/proposals/generate.py) loads the selected versions under the authenticated owner. In search mode Gemini starts with file names, selected shapes, and the user's instruction. It can ask to search named sources for a phrase, read a selected source in full, propose edits, or return questions.
 
-HTTP handlers decode input and establish identity. The workflow receives an owner ID explicitly; it does not read Flask globals. Provider SDK objects stay in `llm/`. Source parsing does not call a model. Storage reads and writes require both an owner and a collection namespace.
+The [search tool](../backend/src/diamyn/sources/retrieve.py) matches literal text without regard to case. A spreadsheet match returns the whole row and the first populated row of that sheet, so the model can see the metric, period, and value together. Text and PDF searches return passages with extraction locations. Only retrieved evidence can support a cell edit. For text rewrites, the original shape text is also available as evidence.
 
-Tables, charts, and text share one candidate contract. Supported operations are cell replacement, appending a row or column, and text replacement. Table dimensions and duplicate edits are checked together. Charts use a category column followed by numeric series. Layout changes, arbitrary calculations, new slides, deleting shapes, and autonomous host actions are outside this contract.
+The agent gets at most three model calls, including searches and corrections. The last call must return a proposal or questions. A structurally valid draft that fails a domain check can go back to the model with the reason. Malformed JSON, an unknown source, or a size limit ends the request. No tool can fetch an arbitrary URL, execute code, or call Office.
 
-Source IDs incorporate the owner, file hash, format, and parser version. A changed upload creates a new snapshot. References contain the document version, filename, extraction location, and passage text. CSV/XLSX locations are cells; PDF locations are pages and character spans. Evidence selection currently loads the explicitly selected sources within a fixed context budget. There is no vector database or hidden web search.
+The default for direct API requests is `source_mode: "inline"`. This sends the selected passages in one model call. The task pane and [offline demo](../tools/demo.py) use `"search"`. [Tests](../backend/tests/test_source_search.py) cover both successful revisions and the stopping conditions.
 
-## Storage and execution
+## 3. Validate and review
 
-SQLite stores extracted passages, proposals, workspaces, file links, tags, and conversations. Source bytes are parsed in memory and are not retained. The database belongs on a persistent volume when running in a container. This release starts a new database; it does not migrate the retired Firestore collections or Google Cloud Storage links. Upload sources again.
+The [schema](../backend/src/diamyn/proposals/models.py) allows cell replacements, appended rows or columns, and text replacements. The [validator](../backend/src/diamyn/proposals/validation.py) applies changes to a private copy and rejects the whole draft on a conflict. The model cannot supply the authoritative old values.
 
-Run one server process. Proposal slots and five-minute upload reservations are process-local. There are no durable jobs, distributed locks, or restart recovery. A slow client cannot grow the progress queue without bound; terminal results are held separately. Disconnect cancellation is cooperative: an outstanding provider call may finish, but later workflow stages check cancellation. The provider adapter has a 60-second request timeout and disables SDK retries.
+[Evidence checks](../backend/src/diamyn/proposals/evidence.py) look for the proposed amount in an allowed passage, including its sign and percent marker. [Table formatting](../backend/src/diamyn/proposals/tables.py) can restore thousands separators and pad decimals without rounding. A citation establishes where a number appears. The reviewer still needs to check its meaning and any factual claims in rewritten text.
 
-The native proposal API requires a revision supplied by the caller. Compatibility routes derive a hash of the supplied shape snapshot when no revision is provided. This records what was proposed against; it does **not** prove that the deck is still unchanged at application time. The existing native host needs a Windows verification pass and a full revision check before claiming conflict-safe application.
+Only a validated proposal goes into storage. The task pane shows changes alongside numbered references. The server streams progress events and a single final result. The [runner](../backend/src/diamyn/jobs/runner.py) separates that result from its bounded progress queue. Cancellation stops subsequent work. A provider call already in flight may finish.
 
-## What changed from the archived backend
+## 4. Apply an approved edit
 
-The previous tag coordinator, overlapping table update engines, LLM facade, file-service variants, global cloud clients, access-code/admin routes, cloud-drive connectors, and their implementation-specific tests were removed. Their replacement is the single workflow above. The strict JSON parser and pure table representation helpers were retained.
+[WebView2](../addin/DiamynTaskPane.cs) accepts commands from the configured application origin. The [bridge](../frontend/src/services/adapters/com-bridge.ts) correlates replies by request ID. Each write includes the original host revision held by the task pane. This revision is separate from the request revision saved by the API.
 
-The frontend keeps its existing review and host-adapter code. Its active table, text, tag-chat, upload, workspace, and conversation calls have backend adapters. Direct Firestore profile writes and unused conversation/workspace API wrappers were removed. The `gcs_url` compatibility field now identifies a source uploaded to this backend; it is not an external bucket URL.
+The host resolves the slide by ID, then finds the shape on that slide. It rereads the values and recomputes the revision before writing. A missing target, changed value, or different deck stops the edit. Older tags without a host revision need to be captured again.
 
-This is a workflow, not an autonomous agent. An agent could later choose source-reading tools and construct candidates behind the model interface, while preserving the same validation and review boundary. No tool loop or multi-agent machinery is required for this release.
+- **Tables and text.** The host skips unchanged cells. [Text edits](../addin/Services/TextEdits.cs) run from right to left so earlier offsets stay valid. The [writer](../addin/Services/FormattedText.cs) matches replacement text to the first character of the replaced span, including its font, emphasis, and color. PowerPoint styles new cells. Long rewrites, mixed styling within one changed span, and text reflow need visual review.
+- **Charts.** The [worksheet adapter](../addin/Services/ChartWorksheet.cs) edits values in a single embedded Excel worksheet starting at A1. The first column holds categories and later columns hold numeric series. The adapter refuses external links and checks for formulas before writing changed cells. It resets the chart's data range only when the grid grows.
+
+The revision covers content and identity. A formatting-only change or a formula change that produces the same value can leave it unchanged. Office writes span multiple calls. After a mid-write failure, inspect the slide for partial changes before retrying.

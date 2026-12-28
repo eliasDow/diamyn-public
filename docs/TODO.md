@@ -1,34 +1,18 @@
-# Diamyn review checklist
+# Desktop and provider verification
 
-## Goal
+[CI](https://github.com/eliasDow/diamyn-public/actions/workflows/quality.yml) builds the Windows add-in and runs the offline tests. The following checks still need desktop Office and live service credentials. Use synthetic data and record the commit, Office versions, and observed results when running them.
 
-Make Diamyn easy to evaluate as a public portfolio project. A reviewer should be able to run a credential-free example, trace one edit from a source document to a PowerPoint shape, and understand which decisions still require a person. Keep the hosted product’s retirement and the scope of the rewritten backend clear.
+## PowerPoint for Windows
 
-## Checkpoint
+Start with the [local setup](DEVELOPMENT.md#powerpoint-for-windows), a copy of the [sample deck](../examples/quarterly.pptx), and its [CSV](../examples/synthetic-income.csv).
 
-[The last code change](https://github.com/eliasDow/diamyn-public/commit/a13046ac58c3674b321f2745d3aa1b415c63f3af) passed [GitHub Actions](https://github.com/eliasDow/diamyn-public/actions/runs/51898397971). The local run passed 211 frontend tests and 79 backend tests.
+- [ ] Update revenue. Confirm the value becomes `$120.00`, remains bold, green, and right-aligned, and the cell fill, borders, and 18% margin stay unchanged. Save and reopen the deck.
+- [ ] Update two numbers in a text box with different fonts, bold words, and a paragraph break. Inspect the unchanged runs and the replacement styles.
+- [ ] Update a point in an embedded chart. Check its series color, labels, worksheet number format, and persistence after reopening. Try to overwrite a formula and confirm the host refuses the edit.
+- [ ] Duplicate and reorder slides, then switch slides before applying. Confirm only the originally tagged shape changes. Repeat with two same-named decks in different folders.
+- [ ] In separate trials edit the target, delete the shape, delete the slide, and use Save As. Check that a stale proposal cannot change another target.
 
-- [x] Remove the retired access-code flow and cover workspace startup, failure, and sign-out.
-- [x] Check signed amounts, percentages, blank replacements, and which sources each shape may cite.
-- [x] Consolidate uploads and test table, chart, and text review against a mock PowerPoint host.
+## Firebase and Gemini
 
-## 1. Start with native edits
-
-The task pane sends slide IDs. The Windows host can still use the current slide or an outdated slide index. Shape IDs can repeat across slides.
-
-- [ ] Trace `UPDATE_TABLE`, `UPDATE_TEXT_SHAPE`, and `INSERT_CHART_DATA` from [DiamynTaskPane.cs](../addin/DiamynTaskPane.cs) into the [PowerPoint services](../addin/Services/). Resolve a supplied slide ID first. If the target is gone, stop the edit and tell the user.
-- [ ] Recheck the presentation and selected content before writing. If a user changed the target after generating the proposal, ask them to refresh it.
-- [ ] Propagate table write failures to the task pane. Remove unused local-file search, the obsolete backend client, and placeholder formatting methods.
-- [ ] Build the add-in on Windows. With two similar slides, switch slides, reorder them, edit the target, then delete it in separate trials. Verify each shape type updates only the intended target or reports a conflict.
-
-## 2. Make the project easy to review
-
-- [ ] Lead the [README](../README.md) with the [offline demo](../tools/demo.py), its actual output, and links to the validator and review UI. Trim repeated product history and stale setup instructions.
-- [ ] Explain why a matching value can still refer to the wrong metric, period, or unit. Show where the reviewer checks the citation.
-- [ ] Verify that deleting a linked file leaves no stale references in saved tags or the task pane. Add a regression test.
-- [ ] Check tracked files for credentials, local databases, and build artifacts. Confirm the publication check catches a tracked environment file.
-
-## 3. Verify before sharing
-
-- [ ] Follow the [setup guide](DEVELOPMENT.md) from a clean clone with Python 3.12 and Node 22. Run `python tools/demo.py` and `make check`. Confirm the example matches the README and CI passes on the final commit.
-- [ ] Record what was tested in Windows PowerPoint and with live Firebase and Gemini. Keep any unverified paths explicit. The offline demo uses a scripted model.
+- [ ] Sign in, create a workspace, link the CSV, and request a revenue update. Check the live search result, source location, and stored proposal. Test a missing metric and inspect any question or unsupported claim.
+- [ ] Remove the linked file and reopen the workspace. Check the tag and chat attachments. Sign out and verify a second account cannot read the first account's proposals or history.
