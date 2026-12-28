@@ -277,10 +277,13 @@ def test_extra_model_old_value_rejected(app, client):
     assert client.post("/proposals", json=request_for(source)).status_code == 422
 
 
-def test_gemini_sdk_serializes_real_request_without_network(monkeypatch):
+def test_gemini_sdk_round_trips_search_and_correction(app, client, monkeypatch):
     import httpx
+    from test_source_search import draft, lookup
 
     real_client = genai.Client
+    source = upload(client)
+    replies = iter([lookup(source), draft(source, "999"), draft(source)])
     calls = []
 
     def transport(request):
@@ -292,7 +295,7 @@ def test_gemini_sdk_serializes_real_request_without_network(monkeypatch):
                     {
                         "content": {
                             "role": "model",
-                            "parts": [{"text": '{"edits": []}'}],
+                            "parts": [{"text": json.dumps(next(replies))}],
                         },
                         "finishReason": "STOP",
                     }
@@ -307,15 +310,23 @@ def test_gemini_sdk_serializes_real_request_without_network(monkeypatch):
         return real_client(**kwargs)
 
     monkeypatch.setattr(genai, "Client", factory)
-    output = Gemini("synthetic-test-key", "test-model").generate(
-        instruction="Propose edits",
-        context='{"request":{}}',
-        schema=Candidate.model_json_schema(),
+    app.extensions["workflow"].model = Gemini("synthetic-test-key", Settings.model)
+    result = client.post(
+        "/proposals", json=request_for(source) | {"source_mode": "search"}
     )
-    assert json.loads(output) == {"edits": []}
-    assert len(calls) == 1
-    assert calls[0]["generationConfig"]["responseMimeType"] == "application/json"
-    assert "evidence_ids" in calls[0]["systemInstruction"]["parts"][0]["text"]
+    assert result.status_code == 200
+    assert result.json["cell_edits"][0]["new_value"] == "120"
+    first, second, last = [
+        json.loads(call["contents"][0]["parts"][0]["text"]) for call in calls
+    ]
+    assert not first["evidence"]
+    assert second["evidence"][source["id"] + ":3"]["text"] == "120"
+    assert "not present" in last["rejected"]["reason"]
+    for call in calls:
+        assert call["generationConfig"]["responseMimeType"] == "application/json"
+        prompt = call["systemInstruction"]["parts"][0]["text"]
+        assert "evidence_ids" in prompt
+        assert ("SourceSearch" in prompt) == (call is not calls[-1])
 
 
 def test_com_coordinates_are_preserved_or_rejected():

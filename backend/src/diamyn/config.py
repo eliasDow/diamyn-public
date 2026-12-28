@@ -10,7 +10,7 @@ class Settings:
     data_dir: Path = Path(".diamyn-data")
     auth_mode: str = "firebase"
     dev_token: str = ""
-    model: str = "gemini-2.5-flash-lite"
+    model: str = "gemini-3.1-flash-lite"
     api_key: str = ""
     workers: int = 4
     origins: tuple[str, ...] = ("http://localhost:3000",)
@@ -31,7 +31,7 @@ class Settings:
             data_dir=Path(os.getenv("DIAMYN_DATA_DIR", ".diamyn-data")),
             auth_mode=os.getenv("DIAMYN_AUTH_MODE", "firebase"),
             dev_token=os.getenv("DIAMYN_DEV_TOKEN", ""),
-            model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash-lite"),
+            model=os.getenv("GEMINI_MODEL") or cls.model,
             api_key=os.getenv("GEMINI_API_KEY", ""),
             workers=int(os.getenv("DIAMYN_WORKERS", "4")),
             origins=tuple(

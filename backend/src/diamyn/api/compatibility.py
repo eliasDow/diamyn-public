@@ -1,4 +1,4 @@
-"""Translate the retired tag-chat wire format. No model or storage logic here."""
+"""Translate between the task pane's tag format and the proposal API."""
 
 import hashlib
 import json
