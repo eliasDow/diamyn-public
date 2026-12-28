@@ -2,7 +2,7 @@
 
 ## Local example and checks
 
-The command-line sample needs Python 3.12. Use Node.js 22.22 or a newer 22.x release for the task pane and browser demo.
+The command-line sample needs Python 3.12. Use Node.js 22.22 or a newer 22.x release for the task pane and browser demo. With nvm, run `nvm install` from the repo root to select the version in [`.nvmrc`](../.nvmrc).
 
 ```sh
 git clone https://github.com/eliasDow/diamyn-public.git
@@ -69,7 +69,8 @@ Install Visual Studio 2022 with Office development tools, the .NET Framework 4.7
 1. Open [DiamynPowerPointAddIn.sln](../addin/DiamynPowerPointAddIn.sln) and restore its NuGet packages. Select a local test certificate under the project's signing settings. CI creates its own temporary certificate in the [Windows build](../.github/workflows/quality.yml).
 2. Start the API and Vite. The host defaults to `http://localhost:3000`. Set `DIAMYN_APP_URL` before starting PowerPoint to use a different trusted HTTPS origin or an HTTP loopback address.
 3. Start debugging with F5. Open a saved copy of the example deck in Normal view. Choose **Home → Open Diamyn** and sign in.
-4. Select the table and choose **Content → Create Tag**. Upload the CSV and drag it onto the tag. Attach the tag in chat and ask “Update revenue from the report.” Check the amount and reference, then select **Update in PowerPoint**.
+4. Select the table and choose **Content → Create Tag**. Upload the CSV, check its box, then choose **Link selected** on the tag. You can also drag the file onto a tag. Open the tag and choose **Unlink** to remove a link while keeping the file in the workspace.
+5. Attach the tag in chat and ask “Update revenue from the report.” Check the amount and reference, then select **Update in PowerPoint**.
 
 Saved presentations use a workspace key derived from the full path. Moving or renaming a file, saving an unsaved deck, or upgrading from an older filename-based key can open a new workspace. Reopen the pane and tag the selection again. Existing workspace records stay in the database. There is no automatic migration from the retired hosted product.
 

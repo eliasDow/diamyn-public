@@ -3,6 +3,7 @@
 import hashlib
 import json
 import shutil
+import ssl
 from pathlib import Path
 from urllib.request import urlopen
 from zipfile import ZIP_DEFLATED, ZipFile
@@ -33,6 +34,12 @@ def runtime(target: Path):
     seen = set()
     cache = FRONTEND / "node_modules/.cache/pyodide" / version
     cache.mkdir(parents=True, exist_ok=True)
+    tls = ssl.create_default_context()
+    if not tls.get_ca_certs():
+        # Some Python.org macOS installations ship without a default CA bundle.
+        import certifi
+
+        tls.load_verify_locations(certifi.where())
     while pending:
         key = pending.pop()
         seen.add(key)
@@ -41,7 +48,7 @@ def runtime(target: Path):
         path = cache / name
         if not path.exists():
             url = f"https://cdn.jsdelivr.net/pyodide/v{version}/full/{name}"
-            with urlopen(url, timeout=45) as response:
+            with urlopen(url, timeout=45, context=tls) as response:
                 path.write_bytes(response.read())
         if hashlib.sha256(path.read_bytes()).hexdigest() != package["sha256"]:
             path.unlink()
