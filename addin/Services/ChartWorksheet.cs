@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Linq;
 using System.Runtime.InteropServices;
 using Excel = Microsoft.Office.Interop.Excel;
 using PowerPoint = Microsoft.Office.Interop.PowerPoint;
@@ -19,7 +20,9 @@ namespace DiamynPowerPointAddIn.Services
             WithWorksheet(chart, sheet =>
             {
                 var before = ReadValues(sheet);
-                var changes = snapshot(before).Changes(revision, proposed);
+                var changes = snapshot(before).Changes(revision, proposed)
+                    .Select(edit => (edit.row, edit.column, value: ChartValues.ToExcel(edit.row, edit.column, edit.value)))
+                    .ToArray();
 
                 // Inspect the whole change set before touching the workbook.
                 foreach (var change in changes)
@@ -36,7 +39,19 @@ namespace DiamynPowerPointAddIn.Services
                 foreach (var change in changes)
                 {
                     var cell = (Excel.Range)sheet.Cells[change.row + 1, change.column + 1];
-                    try { cell.Value2 = ExcelValue(change.value); }
+                    try
+                    {
+                        // Existing points keep their own format. Extend the series
+                        // format to new rows without copying values or formulas.
+                        if (change.row >= before.Length && before.Length > 1 &&
+                            change.column > 0 && change.column < before[0].Length)
+                        {
+                            var previous = (Excel.Range)sheet.Cells[before.Length, change.column + 1];
+                            try { cell.NumberFormat = previous.NumberFormat; }
+                            finally { Marshal.ReleaseComObject(previous); }
+                        }
+                        cell.Value2 = change.value;
+                    }
                     finally { Marshal.ReleaseComObject(cell); }
                 }
 
@@ -49,14 +64,6 @@ namespace DiamynPowerPointAddIn.Services
                 chart.Refresh();
                 return true;
             });
-        }
-
-        private static object ExcelValue(string value)
-        {
-            if (double.TryParse(value, NumberStyles.Number | NumberStyles.AllowExponent,
-                CultureInfo.InvariantCulture, out var number)) return number;
-            // Write source labels as literal text, even when they resemble formulas.
-            return "'" + value;
         }
 
         private static string[][] ReadValues(Excel.Worksheet sheet)

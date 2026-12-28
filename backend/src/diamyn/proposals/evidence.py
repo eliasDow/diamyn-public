@@ -27,11 +27,17 @@ def compact_amounts(text: str) -> str:
     return re.sub(r"(?<=\d)[^\S\n]+([%)])", r"\1", text)
 
 
+def digits(number: str) -> tuple[str, str]:
+    # Match 120 to 120.00 without dropping significant digits or leading zeros.
+    integer, _, fraction = number.replace(",", "").partition(".")
+    return integer, fraction.rstrip("0")
+
+
 def same_amount(left: re.Match, right: re.Match) -> bool:
     if left["currency"] and right["currency"] and left["currency"] != right["currency"]:
         return False
     return (
-        left["number"].replace(",", "") == right["number"].replace(",", "")
+        digits(left["number"]) == digits(right["number"])
         and left["sign"] == right["sign"]
         and left["open"] == right["open"]
         and left["percent"] == right["percent"]

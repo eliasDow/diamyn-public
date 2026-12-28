@@ -7,6 +7,7 @@
   <ItemGroup>
     <Compile Include="../Services/ShapeSnapshot.cs" Link="ShapeSnapshot.cs" />
     <Compile Include="../Services/TextEdits.cs" Link="TextEdits.cs" />
+    <Compile Include="../Services/ChartValues.cs" Link="ChartValues.cs" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
     <PackageReference Include="xunit" Version="2.9.3" />

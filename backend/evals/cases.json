@@ -14,6 +14,27 @@
     "accepted": true
   },
   {
+    "name": "slide precision can exceed source precision",
+    "value": "$120.00",
+    "evidence": "Revenue $120",
+    "reference": "source",
+    "accepted": true
+  },
+  {
+    "name": "no rounding of fractional cents",
+    "value": "$120.00",
+    "evidence": "Revenue $120.001",
+    "reference": "source",
+    "accepted": false
+  },
+  {
+    "name": "leading zeros can identify a code",
+    "value": "120",
+    "evidence": "Code 00120",
+    "reference": "source",
+    "accepted": false
+  },
+  {
     "name": "invented number",
     "value": "130",
     "evidence": "Revenue 120",

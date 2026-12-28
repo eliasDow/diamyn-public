@@ -3,6 +3,7 @@
 import pytest
 from test_workflow import EVIDENCE, candidate, domain_request
 
+from diamyn.proposals import charts
 from diamyn.proposals.tables import match_amount_format
 from diamyn.proposals.validation import validate
 
@@ -49,3 +50,9 @@ def test_chart_values_stay_numeric_for_the_embedded_worksheet():
     request.shapes[0].cells[:] = [["Period", "Revenue"], ["Q1", "100.00"]]
     proposal = validate(request, candidate(row=1), EVIDENCE)
     assert proposal.shapes[0].cells[1][1] == "120"
+
+
+@pytest.mark.parametrize("value", ["1,20", "1,2,3", "9" * 400, "NaN"])
+def test_chart_rejects_ambiguous_or_unrepresentable_values(value):
+    with pytest.raises(ValueError, match="finite numbers"):
+        charts.validate([["Quarter", "Amount"], ["Q1", value]])
