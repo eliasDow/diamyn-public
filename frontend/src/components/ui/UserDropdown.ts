@@ -1,6 +1,6 @@
 import { styles } from "./UserDropdown.styles.js";
 
-import type { User } from "firebase/auth";
+import type { User } from "@firebase/auth";
 import { LitElement, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 

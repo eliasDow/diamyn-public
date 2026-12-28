@@ -7,7 +7,7 @@ import {
   signInWithPopup,
   updateProfile,
   type Auth,
-} from "firebase/auth";
+} from "@firebase/auth";
 import { styles } from "./AuthModal.styles.js";
 
 @customElement("diamyn-auth-modal")

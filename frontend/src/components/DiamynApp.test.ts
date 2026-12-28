@@ -11,7 +11,7 @@ const firebase = vi.hoisted(() => ({
   signIn: vi.fn(),
 }));
 vi.mock("../config/firebase.js", () => ({ auth: firebase }));
-vi.mock("firebase/auth", () => ({
+vi.mock("@firebase/auth", () => ({
   onAuthStateChanged: firebase.listen,
   signInWithEmailAndPassword: firebase.signIn,
 }));
