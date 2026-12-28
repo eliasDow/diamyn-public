@@ -9,7 +9,13 @@ from pydantic import TypeAdapter
 from diamyn.jobs.events import Progress, Publish
 from diamyn.llm.client import ModelClient
 from diamyn.llm.output import parse_json_object
-from diamyn.proposals.models import Candidate, Proposal, ProposalRequest, SourceSearch
+from diamyn.proposals.models import (
+    Candidate,
+    Proposal,
+    ProposalRequest,
+    SearchResult,
+    SourceSearch,
+)
 from diamyn.proposals.validation import validate
 from diamyn.sources.retrieve import MAX_EVIDENCE_CHARS, retrieve
 from diamyn.storage.documents import Documents
@@ -51,17 +57,18 @@ class GenerateProposal:
                     "text": shape.text,
                 }
 
+        searches: list[SearchResult] = []
         context = {
             "request": request.model_dump(),
             "sources": {key: doc.name for key, doc in sources.items()},
             "evidence": evidence,
-            "searches": [],
         }
         turns = MAX_TURNS if search else 1
         for turn in range(1, turns + 1):
             last = turn == turns
             contract = DECISION if sources and not last else FINAL
             context["turns_remaining"] = turns - turn
+            context["searches"] = [result.model_dump() for result in searches]
             serialized = json.dumps(context)
             if len(serialized) > 220_000:
                 raise ValueError(
@@ -90,8 +97,12 @@ class GenerateProposal:
                 evidence.update(matches)
                 if len(json.dumps(evidence)) > MAX_EVIDENCE_CHARS:
                     raise ValueError("Combined searches exceed the evidence budget")
-                context["searches"].append(
-                    {**decision.model_dump(), "matches": len(matches)}
+                searches.append(
+                    SearchResult(
+                        search=decision.search.strip(),
+                        source_ids=decision.source_ids,
+                        matches=len(matches),
+                    )
                 )
                 continue
 
@@ -111,6 +122,7 @@ class GenerateProposal:
 
         if cancelled is not None and cancelled.is_set():
             raise InterruptedError("Proposal cancelled")
+        proposal = proposal.model_copy(update={"searches": searches})
         self.records.create(
             owner, "proposals", proposal.model_dump(), record_id=proposal.id
         )

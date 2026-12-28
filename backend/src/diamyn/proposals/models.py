@@ -93,6 +93,10 @@ class SourceSearch(Contract):
     source_ids: Annotated[list[Identifier], Field(min_length=1, max_length=20)]
 
 
+class SearchResult(SourceSearch):
+    matches: int
+
+
 class Candidate(Contract):
     edits: Annotated[list[Change], Field(max_length=1000)] = Field(default_factory=list)
     questions: Annotated[list[Text], Field(max_length=20)] = Field(default_factory=list)
@@ -128,5 +132,6 @@ class Proposal(Contract):
     cell_edits: list[CellEdit]
     text_edits: list[TextEdit]
     evidence: dict[str, dict[str, str]]
+    searches: list[SearchResult] = Field(default_factory=list)
     questions: list[str]
     warnings: list[str]

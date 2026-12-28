@@ -58,6 +58,7 @@ def test_search_rejection_and_correction_only_save_final_edit(app, client):
     assert last["turns_remaining"] == 0
     [saved] = app.extensions["records"].list("alice", "proposals")
     assert saved["id"] == response.json["id"]
+    assert saved["searches"] == [{**lookup(source), "matches": 4}]
     assert saved["cell_edits"][0]["new_value"] == "120"
     assert "rejected" not in saved
 
@@ -76,8 +77,26 @@ def test_agent_can_refine_empty_search_and_stop(app, client):
     ]
     assert model.calls[1]["searches"][0]["matches"] == 0
     assert events[-1]["stage"] == "complete"
+    assert events[-1]["result"]["searches"] == [
+        {**lookup(source, "sales"), "matches": 0},
+        {**lookup(source, "revenue"), "matches": 4},
+    ]
     assert events[-1]["result"]["cell_edits"][0]["new_value"] == "120"
     assert len(model.calls) == 3
+
+
+def test_unanswered_search_can_end_with_a_question(app, client):
+    source = upload(client)
+    question = "Which file contains operating margin?"
+    model = Script(lookup(source, "margin"), {"questions": [question]})
+    app.extensions["workflow"].model = model
+    response = client.post(
+        "/proposals", json=request_for(source) | {"source_mode": "search"}
+    )
+    assert response.json["questions"] == [question]
+    assert response.json["cell_edits"] == []
+    assert response.json["searches"][0]["matches"] == 0
+    assert len(model.calls) == 2
 
 
 @pytest.mark.parametrize(
