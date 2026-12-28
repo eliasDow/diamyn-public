@@ -1,7 +1,6 @@
 import { LitElement, html } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import type { ChatMessage } from "../../types.js";
-import "../ui/EmptyState.js";
 import "./ChatMessage.js";
 import { styles } from "./ChatMessages.styles.js";
 import "./TableWithActions.js";
@@ -16,11 +15,12 @@ export class ChatMessages extends LitElement {
     return html`
       ${this.messages.length === 0
         ? html`
-            <diamyn-empty-state
-              icon="#"
-              title="Choose what to update"
-              description="In PowerPoint, select a table, chart or text box and tag it under Content. Attach the tag here and describe the change."
-            ></diamyn-empty-state>
+            <section>
+              <h2>Choose what to update</h2>
+              Select a table, chart or text box in PowerPoint and tag it under
+              <strong>Content</strong>. Attach the tag here and describe the
+              change.
+            </section>
           `
         : ""}
       ${this.messages.map(
