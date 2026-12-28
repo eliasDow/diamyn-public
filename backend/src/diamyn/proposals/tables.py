@@ -1,11 +1,42 @@
 """Apply an operation to a private grid and record the affected coordinates."""
 
+from diamyn.proposals.evidence import AMOUNT
 from diamyn.proposals.models import AppendColumn, AppendRow, CellChange, CellEdit
 from diamyn.proposals.table_data import check_dimensions
 
 
+def match_amount_format(original: str, replacement: str) -> str:
+    """Match grouping and decimal places without rounding or inferring units."""
+    old = AMOUNT.fullmatch(original)
+    new = AMOUNT.fullmatch(replacement)
+    if (
+        not old
+        or not new
+        or old["currency"] != new["currency"]
+        or old["percent"] != new["percent"]
+    ):
+        return replacement
+
+    integer, _, fraction = new["number"].partition(".")
+    digits = integer.replace(",", "")
+    if len(digits) > 1 and digits.startswith("0"):
+        return replacement  # May be a code with significant leading zeros.
+    if "," in old["number"]:
+        # Group the original digits directly, without a floating-point conversion.
+        groups = [digits[max(0, end - 3) : end] for end in range(len(digits), 0, -3)]
+        integer = ",".join(reversed(groups))
+    places = len(old["number"].partition(".")[2])
+    fraction = fraction.ljust(places, "0")
+    amount = integer + ("." + fraction if fraction else "")
+    start, end = new.span("number")
+    return replacement[:start] + amount + replacement[end:]
+
+
 def apply(
-    cells: list[list[str]], change: CellChange | AppendRow | AppendColumn
+    cells: list[list[str]],
+    change: CellChange | AppendRow | AppendColumn,
+    *,
+    match_format: bool,
 ) -> list[CellEdit]:
     height = len(cells)
     width = len(cells[0]) if cells else 0
@@ -29,16 +60,18 @@ def apply(
 
     edits = []
     for row, column, value in positions:
+        old = cells[row][column]
+        new = match_amount_format(old, value.value) if match_format else value.value
         edits.append(
             CellEdit(
                 slide_id=change.slide_id,
                 shape_id=change.shape_id,
                 row=row,
                 column=column,
-                old_value=cells[row][column],
-                new_value=value.value,
+                old_value=old,
+                new_value=new,
                 evidence_ids=value.evidence_ids,
             )
         )
-        cells[row][column] = value.value
+        cells[row][column] = new
     return edits

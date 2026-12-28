@@ -21,14 +21,14 @@ class ExampleModel:
 
     def generate(self, *, instruction: str, context: str, schema: dict) -> str:
         evidence = json.loads(context)["evidence"]
-        ref = next(key for key, item in evidence.items() if item["text"] == "120")
+        ref = next(key for key, item in evidence.items() if item["text"] == "$120")
         edit = {
             "kind": "cell",
             "slide_id": 256,
             "shape_id": 2,
             "row": 1,
             "column": 1,
-            "replacement": {"value": "120", "evidence_ids": [ref]},
+            "replacement": {"value": "$120", "evidence_ids": [ref]},
         }
         return json.dumps({"edits": [edit]})
 
@@ -79,8 +79,8 @@ def run(directory: Path, example: dict) -> dict:
     [edit] = proposal["cell_edits"]
     reference = proposal["evidence"][edit["evidence_ids"][0]]
     table = proposal["shapes"][0]["cells"]
-    assert (edit["old_value"], edit["new_value"]) == ("100", "120")
-    assert table == [example["table"][0], ["Revenue", "120"], example["table"][2]]
+    assert (edit["old_value"], edit["new_value"]) == ("$100.00", "$120.00")
+    assert table == [example["table"][0], ["Revenue", "$120.00"], example["table"][2]]
     print(f"Revenue            {edit['old_value']} → {edit['new_value']}")
     print(f"Operating margin   {table[2][1]} (unchanged)")
     print(f"Source             {reference['name']} · {reference['location']}")

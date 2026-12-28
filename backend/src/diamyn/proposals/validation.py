@@ -64,7 +64,9 @@ def validate(
         for value in values:
             check_evidence(shape, value, allowed, evidence)
 
-        for edit in tables.apply(proposed[shape.key].cells, change):
+        for edit in tables.apply(
+            proposed[shape.key].cells, change, match_format=shape.kind == "table"
+        ):
             key = (*shape.key, edit.row, edit.column)
             if key in touched_cells:
                 raise ValueError("Conflicting edits for the same cell")
