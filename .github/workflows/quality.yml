@@ -9,8 +9,8 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
@@ -23,8 +23,8 @@ jobs:
   backend:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
           cache: pip
@@ -41,7 +41,14 @@ jobs:
       run:
         working-directory: addin
     steps:
-      - uses: actions/checkout@v4
-      - uses: microsoft/setup-msbuild@v2
+      - uses: actions/checkout@v6
       - run: nuget restore DiamynPowerPointAddIn.sln -NonInteractive
-      - run: msbuild DiamynPowerPointAddIn.sln /p:Configuration=Release /p:SignManifests=false /verbosity:minimal
+      - name: Build the add-in with a temporary test certificate
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $msbuild = & $vswhere -latest -find 'MSBuild\Current\Bin\MSBuild.exe' | Select-Object -First 1
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Diamyn CI' `
+            -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddDays(1) `
+            -Provider 'Microsoft Enhanced RSA and AES Cryptographic Provider'
+          & $msbuild DiamynPowerPointAddIn.sln /p:Configuration=Release /p:SignManifests=true `
+            "/p:ManifestCertificateThumbprint=$($cert.Thumbprint)" /verbosity:minimal
