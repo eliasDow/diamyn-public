@@ -15,6 +15,7 @@ function tag(id: string, fileIds: string[], shapeId: number): Tag {
   };
 }
 const tags = [tag("sales", ["income"], 7), tag("costs", [], 8)];
+const requestTags = tags.map((tag) => ({ ...tag, content: tag.content! }));
 const selected = tags.map(({ id, name, fileIds }) => ({
   id,
   name,
@@ -94,7 +95,7 @@ describe("proposal review", () => {
         questions: ["Which period?"],
         warnings: ["Check units."],
       },
-      tags,
+      requestTags,
     );
     expect(data.summary).toBe(
       "3 proposed changes.\n\nWhich period?\n\nCheck units.",
@@ -120,7 +121,7 @@ describe("proposal review", () => {
         ],
         text_refinements: [],
       },
-      tags,
+      requestTags,
     );
     expect(data.tables).toHaveLength(0);
     expect(data.summary).toBe("No changes proposed.");

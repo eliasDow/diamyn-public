@@ -1,65 +1,13 @@
 import { ENDPOINTS } from "../../constants";
 import { ApiCore } from "./core.js";
 
-/**
- * Normalizes content to unified contentRows format for API consistency
- */
-function normalizeContentForAPI(content: any[]): any[] {
-  return content
-    .filter((item) => {
-      if (item.contentRows?.length) return true;
-      if (!item.content) return false;
-      if (typeof item.content === "string" && item.content.trim() === "")
-        return false;
-      return true;
-    })
-    .map((item) => {
-      if (item.contentRows?.length) return item;
-      if (item.shapeType === "table" && Array.isArray(item.content)) {
-        // Convert table 2D array to contentRows
-        return {
-          ...item,
-          contentRows: item.content.map((row: any[], rowIndex: number) => ({
-            rowIndex,
-            cells: row.map((cell: any, columnIndex: number) => ({
-              columnIndex,
-              value:
-                typeof cell === "string"
-                  ? cell
-                  : String(cell?.text ?? cell ?? ""),
-            })),
-          })),
+import type { Tag } from "../store.js";
 
-          content: undefined,
-        };
-      } else if (item.shapeType === "chart" && item.content?.cells) {
-        // Convert chart cells to contentRows
-        const contentRows = [];
-        for (let row = 0; row < item.content.rowCount; row++) {
-          const rowCells = item.content.cells
-            .filter((cell: any) => cell.rowIndex === row)
-            .sort((a: any, b: any) => a.colIndex - b.colIndex)
-            .map((cell: any, columnIndex: number) => ({
-              columnIndex,
-              value: String(cell.value ?? ""),
-            }));
-          contentRows.push({ rowIndex: row, cells: rowCells });
-        }
-        return {
-          ...item,
-          contentRows,
-
-          chartType: item.content.chartType,
-          seriesCount: item.content.seriesCount,
-
-          series: item.content.series,
-
-          content: undefined,
-        };
-      }
-      return item;
-    });
-}
+export type NewTag = Pick<
+  Tag,
+  "name" | "label" | "content" | "source" | "slideMetadata" | "fileIds"
+>;
+export type TagName = Pick<Tag, "name" | "label">;
 
 export async function fetchTags(userWorkspaceId: string) {
   const response = await ApiCore.authenticatedFetch(
@@ -71,18 +19,16 @@ export async function fetchTags(userWorkspaceId: string) {
   return response.json();
 }
 
-export async function createTag(userWorkspaceId: string, tagData: any) {
-  const normalizedTagData = {
-    ...tagData,
-    content: normalizeContentForAPI(tagData.content || []),
-  };
-
+export async function createTag(
+  userWorkspaceId: string,
+  tagData: NewTag,
+): Promise<Tag> {
   const response = await ApiCore.authenticatedFetch(
     `${ENDPOINTS.USER_WORKSPACES}/${userWorkspaceId}/tags`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(normalizedTagData),
+      body: JSON.stringify(tagData),
     },
   );
   return response.json();
@@ -91,21 +37,14 @@ export async function createTag(userWorkspaceId: string, tagData: any) {
 export async function updateTag(
   userWorkspaceId: string,
   tagId: string,
-  tagData: any,
+  tagData: TagName,
 ) {
-  // Only normalize content if it's provided, to prevent data loss on partial updates
-  const normalizedTagData = { ...tagData };
-
-  if ("content" in tagData) {
-    normalizedTagData.content = normalizeContentForAPI(tagData.content || []);
-  }
-
   const response = await ApiCore.authenticatedFetch(
     `${ENDPOINTS.USER_WORKSPACES}/${userWorkspaceId}/tags/${tagId}`,
     {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(normalizedTagData),
+      body: JSON.stringify(tagData),
     },
   );
   return response.json();

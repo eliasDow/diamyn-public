@@ -15,10 +15,9 @@ vi.mock("firebase/auth", () => ({
   onAuthStateChanged: firebase.listen,
   signInWithEmailAndPassword: firebase.signIn,
 }));
-vi.mock("../services/unified-office-service.js", () => ({
-  UnifiedOfficeService: {
-    initialize: async () => true,
-    getPlatform: () => "browser",
+vi.mock("../services/powerpoint.js", () => ({
+  powerPoint: {
+    available: () => false,
   },
 }));
 

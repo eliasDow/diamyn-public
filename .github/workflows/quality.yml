@@ -42,6 +42,7 @@ jobs:
         working-directory: addin
     steps:
       - uses: actions/checkout@v6
+      - run: dotnet test tests/Review.Tests.csproj --configuration Release
       - run: nuget restore DiamynPowerPointAddIn.sln -NonInteractive
       - name: Build the add-in with a temporary test certificate
         run: |

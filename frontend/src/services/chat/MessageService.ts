@@ -186,12 +186,4 @@ export class MessageService {
       message.content.textRefinements.length > 0
     );
   }
-
-  shouldShowTextDiffs(message: ChatMessage): boolean {
-    return !!(
-      message.content.tagChatData &&
-      message.content.tagChatData.textDiffs &&
-      message.content.tagChatData.textDiffs.length > 0
-    );
-  }
 }

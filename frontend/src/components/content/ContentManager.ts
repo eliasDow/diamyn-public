@@ -2,7 +2,7 @@ import { LitElement, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { apiService } from "../../services/api-service.js";
 import { appStore } from "../../services/store.js";
-import { UnifiedOfficeService } from "../../services/unified-office-service.js";
+import { powerPoint } from "../../services/powerpoint.js";
 import { generateSmartTagTitle } from "../../utils/tag-utils.js";
 import "../content/FileList";
 import "../ui/Spinner";
@@ -504,105 +504,38 @@ export class ContentManager extends LitElement {
     }
 
     try {
-      // Get selected content from PowerPoint using UnifiedOfficeService
-      const selectedContent = await UnifiedOfficeService.getSelectedContent();
-
-      if (!selectedContent || !("shapes" in selectedContent.data)) {
+      if (!powerPoint.available()) {
         this._showToast(
-          "No content selected in PowerPoint. Please select some text, tables, or shapes first.",
+          "Open Diamyn in PowerPoint for Windows to tag a selection.",
           "info",
         );
         return;
       }
-
-      // Use the slide title when the selection has no identifying text
-      const smartTitle = generateSmartTagTitle({
-        slideMetadata: selectedContent.data.slideMetadata,
-        shapes: selectedContent.data.shapes,
-      });
-
-      const shapes =
-        selectedContent.data && Array.isArray(selectedContent.data.shapes)
-          ? selectedContent.data.shapes
-          : [];
-      const hasMeaningfulContent = shapes.some((shape) =>
-        this._shapeHasContent(shape),
-      );
-
-      if (!hasMeaningfulContent) {
-        this._showToast(
-          "Selected content is empty or unsupported. Please select text, tables, or charts with data.",
-          "info",
-        );
+      const selection = await powerPoint.selection();
+      const { shapes, slideMetadata } = selection;
+      if (!shapes.length) {
+        this._showToast("Select a table, chart, or text box.", "info");
         return;
       }
-
-      // Create tag data with the selected content
+      const name = generateSmartTagTitle(selection);
       const tagData = {
-        name: smartTitle,
-        label: `Tagged Selection ${new Date().toLocaleTimeString()}`,
+        name,
+        label: name,
         content: shapes,
+        fileIds: [],
         source: "PowerPoint",
-        createdAt: new Date().toISOString(),
-        slideMetadata: selectedContent.data.slideMetadata,
+        slideMetadata,
       };
 
       await apiService.createTag(userWorkspaceId, tagData);
 
       this._showToast(`Successfully created tag "${tagData.name}"`, "success");
     } catch (error) {
-      console.error("Error tagging selection:", error);
-      this._showToast("Failed to tag selection. Please try again.", "error");
+      this._showToast(
+        error instanceof Error ? error.message : "Could not tag the selection.",
+        "error",
+      );
     }
-  }
-
-  private _shapeHasContent(shape: any): boolean {
-    if (!shape || shape.content === undefined || shape.content === null) {
-      return false;
-    }
-
-    const content = shape.content;
-
-    if (typeof content === "string") {
-      return content.trim().length > 0;
-    }
-
-    if (Array.isArray(content)) {
-      return content.some((row: any) => {
-        if (Array.isArray(row)) {
-          return row.some((cell: any) => {
-            if (typeof cell === "string") {
-              return cell.trim().length > 0;
-            }
-            if (cell && typeof cell === "object") {
-              return Object.values(cell).some((value) => {
-                if (typeof value === "string") {
-                  return value.trim().length > 0;
-                }
-                return value !== null && value !== undefined;
-              });
-            }
-            return cell !== null && cell !== undefined;
-          });
-        }
-
-        if (typeof row === "string") {
-          return row.trim().length > 0;
-        }
-
-        if (row && typeof row === "object") {
-          return Object.keys(row).length > 0;
-        }
-
-        return row !== null && row !== undefined;
-      });
-    }
-
-    if (typeof content === "object") {
-      return Object.keys(content).length > 0;
-    }
-
-    return true;
   }
 
   private _getTagsSectionClass() {

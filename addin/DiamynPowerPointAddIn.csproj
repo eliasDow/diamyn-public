@@ -129,7 +129,6 @@
     </Reference>
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="Constants.cs" />
     <Compile Include="DiamynRibbon.cs">
       <SubType>Component</SubType>
     </Compile>
@@ -142,25 +141,12 @@
     <Compile Include="DiamynTaskPane.Designer.cs">
       <DependentUpon>DiamynTaskPane.cs</DependentUpon>
     </Compile>
-    <Compile Include="Services\PowerPointService.cs" />
+    <Compile Include="Services\PowerPointSession.cs" />
+    <Compile Include="Services\ShapeSnapshot.cs" />
+    <Compile Include="Services\ChartWorksheet.cs" />
     <Compile Include="Properties\AssemblyInfo.cs">
       <SubType>Code</SubType>
     </Compile>
-    <Compile Include="Services\IConfigurationService.cs" />
-    <Compile Include="Services\IFormattingService.cs" />
-    <Compile Include="Services\ILoggingService.cs" />
-    <Compile Include="Services\IPowerPointInteropService.cs" />
-    <Compile Include="Services\ISlideAnalysisService.cs" />
-    <Compile Include="Services\ITableService.cs" />
-    <Compile Include="Services\IChartService.cs" />
-    <Compile Include="Services\ConfigurationService.cs" />
-    <Compile Include="Services\FormattingService.cs" />
-    <Compile Include="Services\LoggingService.cs" />
-    <Compile Include="Services\PowerPointInteropService.cs" />
-    <Compile Include="Services\ServiceContainer.cs" />
-    <Compile Include="Services\SlideAnalysisService.cs" />
-    <Compile Include="Services\TableService.cs" />
-    <Compile Include="Services\ChartService.cs" />
     <EmbeddedResource Include="Properties\Resources.resx">
       <Generator>ResXFileCodeGenerator</Generator>
       <LastGenOutput>Resources.Designer.cs</LastGenOutput>

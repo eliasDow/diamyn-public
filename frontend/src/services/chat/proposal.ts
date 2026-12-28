@@ -7,6 +7,7 @@ import type {
   TagChatTableCell,
 } from "../../types.js";
 import type {
+  Tag as RequestTag,
   LinkedFile,
   TagChatRequest,
   TagChatResponse,
@@ -74,45 +75,9 @@ function grid(item: UpdatedTagContent, tagName: string): TagChatTable {
   };
 }
 
-function chart(
-  table: TagChatTable,
-  item: UpdatedTagContent,
-  tag?: Tag,
-): TagChatChart {
-  const { cells, rowCount, colCount, metadata } = table;
-  const original = tag?.content?.find(
-    (shape) => shape.shapeId === item.shapeId && shape.slideId === item.slideId,
-  );
-  return {
-    rowCount,
-    colCount,
-    metadata,
-    chartType: original?.chartType ?? "unknown",
-    series: original?.series,
-    updatedSeries: item.series,
-    seriesCount: colCount - 1,
-    maxPointsPerSeries: rowCount - 1,
-    seriesPoints: cells
-      .filter((cell) => cell.rowIndex > 0 && cell.colIndex > 0)
-      .map((cell) => ({
-        seriesIndex: cell.colIndex - 1,
-        pointIndex: cell.rowIndex - 1,
-        seriesName: item.suggestions[0][cell.colIndex].value,
-        value: cell.value,
-        oldValue: cell.oldValue,
-        citation: cell.citation,
-      })),
-    excelCells: cells.map((cell) => ({ ...cell, worksheetName: "Sheet1" })),
-    excelRowCount: rowCount,
-    excelColCount: colCount,
-    worksheetNames: ["Sheet1"],
-    ranges: [],
-  };
-}
-
 export function reviewData(
   response: TagChatResponse,
-  tags: Tag[],
+  tags: RequestTag[],
 ): TagChatSemanticData {
   const tables: TagChatTable[] = [];
   const charts: TagChatChart[] = [];
@@ -122,13 +87,22 @@ export function reviewData(
     for (const item of update.content) {
       if (!item.suggestions.length) continue;
       const table = grid(item, tag?.name ?? update.name ?? update.id);
+      // Match the snapshot submitted with this request, even if the user retagged while waiting.
+      table.metadata.hostRevision = tag?.content.find(
+        (shape) =>
+          shape.slideId === item.slideId &&
+          shape.shapeId === item.shapeId &&
+          shape.shapeType === item.shapeType,
+      )?.hostRevision;
       const changes = table.cells.filter(
         (cell) => cell.oldValue !== undefined,
       ).length;
       if (!changes) continue;
       totalChanges += changes;
-      if (item.shapeType === "chart") charts.push(chart(table, item, tag));
-      else if (item.shapeType === "table") tables.push(table);
+      if (item.shapeType === "chart") {
+        const { cells, ...rest } = table;
+        charts.push({ ...rest, excelCells: cells });
+      } else if (item.shapeType === "table") tables.push(table);
     }
   }
 
@@ -144,8 +118,17 @@ export function reviewData(
     summary,
     tables,
     charts,
-    textDiffs: [],
-    textRefinements: response.text_refinements,
+    textRefinements: response.text_refinements.map((edit) => ({
+      ...edit,
+      hostRevision: tags
+        .flatMap((tag) => tag.content)
+        .find(
+          (shape) =>
+            shape.slideId === edit.slideId &&
+            shape.shapeId === edit.shapeId &&
+            shape.shapeType === "text",
+        )?.hostRevision,
+    })),
     schemaVersion: 1,
     hasUpdates: totalChanges > 0,
     updatedTagsCount: response.updated_tags.length,

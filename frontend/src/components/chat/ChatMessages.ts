@@ -16,11 +16,6 @@ export class ChatMessages extends LitElement {
 
   @state() private perMessageCitationsExpanded: Map<number, boolean> =
     new Map();
-  @state() private perMessageTextRefinementsExpanded: Map<number, boolean> =
-    new Map();
-  @state() private perMessageTextDiffsExpanded: Map<number, boolean> =
-    new Map();
-
   private messageService = MessageService.getInstance();
 
   static styles = styles;
@@ -53,11 +48,10 @@ export class ChatMessages extends LitElement {
               ></diamyn-table-with-actions>
             `,
           )}
-          ${this._shouldShowTextRefinements(message)
-            ? this._renderTextRefinementsForMessage(message, index)
-            : ""}
-          ${this._shouldShowTextDiffs(message)
-            ? this._renderTextDiffsForMessage(message, index)
+          ${message.content.textRefinements?.length
+            ? html`<diamyn-text-diff
+                .refinements=${message.content.textRefinements}
+              ></diamyn-text-diff>`
             : ""}
           ${this._shouldShowCitations(message)
             ? this._renderCitationsForMessage(message, index)
@@ -71,33 +65,6 @@ export class ChatMessages extends LitElement {
 
   private _shouldShowCitations(message: ChatMessage): boolean {
     return this.messageService.shouldShowCitations(message);
-  }
-
-  private _shouldShowTextRefinements(message: ChatMessage): boolean {
-    return this.messageService.shouldShowTextRefinements(message);
-  }
-
-  private _shouldShowTextDiffs(message: ChatMessage): boolean {
-    return this.messageService.shouldShowTextDiffs(message);
-  }
-
-  private _renderTextRefinementsForMessage(
-    message: ChatMessage,
-    messageIndex: number,
-  ) {
-    const textRefinements = message.content.textRefinements;
-    if (!textRefinements) return "";
-
-    const isExpanded =
-      this.perMessageTextRefinementsExpanded.get(messageIndex) || false;
-
-    return html`
-      <div class="table-citations-separator"></div>
-      <diamyn-text-diff
-        .refinements="${textRefinements}"
-        .expanded="${isExpanded}"
-      ></diamyn-text-diff>
-    `;
   }
 
   private _renderCitationsForMessage(
@@ -138,37 +105,9 @@ export class ChatMessages extends LitElement {
     `;
   }
 
-  private _renderTextDiffsForMessage(
-    message: ChatMessage,
-    messageIndex: number,
-  ) {
-    const textDiffs = message.content.tagChatData?.textDiffs;
-    if (!textDiffs) return "";
-    const isExpanded =
-      this.perMessageTextDiffsExpanded.get(messageIndex) || false;
-
-    return html`
-      <div class="table-citations-separator"></div>
-      <diamyn-text-diff
-        .items="${textDiffs}"
-        .expanded="${isExpanded}"
-        .title="Text Updates"
-        .showActions="${true}"
-        .externalToggle="${true}"
-        @header-click="${() => this._toggleMessageTextDiffs(messageIndex)}"
-      ></diamyn-text-diff>
-    `;
-  }
-
   private _toggleMessageCitations(messageIndex: number) {
     const current = this.perMessageCitationsExpanded.get(messageIndex) || false;
     this.perMessageCitationsExpanded.set(messageIndex, !current);
-    this.requestUpdate();
-  }
-
-  private _toggleMessageTextDiffs(messageIndex: number) {
-    const current = this.perMessageTextDiffsExpanded.get(messageIndex) || false;
-    this.perMessageTextDiffsExpanded.set(messageIndex, !current);
     this.requestUpdate();
   }
 }

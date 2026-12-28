@@ -7,8 +7,6 @@ namespace DiamynPowerPointAddIn
         /// </summary>
         private System.ComponentModel.IContainer components = null;
 
-        // Note: Dispose method is implemented in DiamynTaskPane.cs to handle chart state cleanup
-
         #region Component Designer generated code
 
         /// <summary>

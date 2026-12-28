@@ -11,7 +11,7 @@ export interface ChatMessage {
     text: string;
     citations?: Map<string, number> | null;
     textRefinements?: TextRefinement[];
-    tagChatData?: TagChatSemanticData; // Semantic data for tag-chat responses
+    tagChatData?: TagChatSemanticData;
   };
   timestamp?: Date;
   type?: "text" | "file" | "system";
@@ -35,13 +35,14 @@ export interface AutoCompleteResponse {
 }
 
 export interface TextRefinement {
+  hostRevision?: string;
   shapeId: number;
-  shapeName?: string; // Optional for tag-chat API compatibility
-  slideId?: number; // From tag-chat API
-  slideIndex?: number; // From tag-chat API
+  shapeName?: string;
+  slideId?: number;
+  slideIndex?: number;
   originalText: string;
   suggestedText: string;
-  confidence?: number; // Optional for tag-chat API compatibility
+  confidence?: number;
   reasoning: string;
 }
 
@@ -76,20 +77,20 @@ export interface ToastOptions {
   duration?: number;
 }
 
-// Semantic data structures for tag-chat storage (Firestore-friendly)
 export interface TagChatTableCell {
   rowIndex: number;
   colIndex: number;
   value: string;
-  oldValue?: string; // For tracking changes
-  citation?: string; // Citation for this cell change
+  oldValue?: string;
+  citation?: string;
 }
 
 export interface TagChatTable {
-  cells: TagChatTableCell[]; // Flattened instead of nested arrays
+  cells: TagChatTableCell[];
   rowCount: number;
   colCount: number;
   metadata: {
+    hostRevision?: string;
     tagName: string;
     slideIndex?: number;
     slideId?: number;
@@ -98,72 +99,14 @@ export interface TagChatTable {
   };
 }
 
-export interface TagChatTextDiff {
-  oldValue: string;
-  newValue: string;
-  citation?: string;
-  shapeId?: number;
-  slideId?: number;
-  slideIndex?: number;
-}
-
-export interface TagChatChart {
-  // Chart-specific fields
-  chartType: string;
-  // Original series data from COM event
-  series?: Array<{
-    name: string;
-    values: string[];
-  }>;
-  // Updated series data from API response (stored but not displayed in UI)
-  updatedSeries?: Array<{
-    name: string;
-    values: string[];
-    citation?: string;
-  }>;
-  // Unified table structure (same as TagChatTable) for rendering
-  rowCount: number;
-  colCount: number;
-  seriesCount: number;
-  maxPointsPerSeries: number;
-  seriesPoints: Array<{
-    seriesIndex: number;
-    pointIndex: number;
-    seriesName: string;
-    value: string | number;
-    citation?: string;
-    oldValue?: string | number;
-  }>;
-  excelCells: Array<{
-    rowIndex: number;
-    colIndex: number;
-    value: string | number;
-    worksheetName: string;
-    citation?: string;
-    oldValue?: string | number;
-  }>;
-  excelRowCount: number;
-  excelColCount: number;
-  worksheetNames: string[];
-  ranges: string[];
-  metadata: {
-    tagName: string;
-    slideIndex?: number;
-    slideId?: number;
-    shapeType?: string;
-    shapeId?: number;
-    title?: string;
-    width?: number;
-    height?: number;
-    alternativeText?: string;
-  };
+export interface TagChatChart extends Omit<TagChatTable, "cells"> {
+  excelCells: TagChatTableCell[];
 }
 
 export interface TagChatSemanticData {
   summary: string;
   tables: TagChatTable[];
   charts: TagChatChart[];
-  textDiffs: TagChatTextDiff[]; // Text changes with diff data
   textRefinements: TextRefinement[];
   schemaVersion: number;
   hasUpdates: boolean;

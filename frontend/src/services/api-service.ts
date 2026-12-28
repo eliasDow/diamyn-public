@@ -5,6 +5,8 @@ import {
   replaceFile as replaceFileApi,
 } from "./api/files.js";
 import {
+  type NewTag,
+  type TagName,
   createTag,
   deleteTag as deleteTagApi,
   fetchTags,
@@ -27,13 +29,13 @@ import {
 } from "./store.js";
 
 class WorkspaceApi {
-  async createTag(userWorkspaceId: string, tagData: any) {
+  async createTag(userWorkspaceId: string, tagData: NewTag) {
     const newTag = await createTag(userWorkspaceId, tagData);
     if (userWorkspaceId === appStore.get().userWorkspaceId) addTag(newTag);
     return newTag;
   }
 
-  async updateTag(userWorkspaceId: string, tagId: string, updates: any) {
+  async updateTag(userWorkspaceId: string, tagId: string, updates: TagName) {
     const updatedTag = await updateTagApi(userWorkspaceId, tagId, updates);
     // Update local store with the updates that were sent, not the full response
     if (userWorkspaceId === appStore.get().userWorkspaceId)

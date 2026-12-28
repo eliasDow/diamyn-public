@@ -337,6 +337,7 @@ export class ChatInterface extends LitElement {
       if (!this.conversationId) {
         const conversation = await this.conversationService.createConversation(
           this.userWorkspaceId,
+          (instruction || tags.map((tag) => tag.name).join(", ")).slice(0, 80),
         );
         if (controller.signal.aborted) return;
         this.conversationId = conversation.id;
@@ -411,7 +412,7 @@ export class ChatInterface extends LitElement {
         { signal },
       );
       if (signal.aborted) return;
-      const data = reviewData(response, this.allTags);
+      const data = reviewData(response, request.tags);
       const content = {
         text: data.summary,
         citations: citationNumbers(data),

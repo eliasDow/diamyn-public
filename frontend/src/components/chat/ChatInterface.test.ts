@@ -12,20 +12,23 @@ import type { TableWithActions } from "./TableWithActions.js";
 import "./ChatInterface.js";
 
 const office = vi.hoisted(() => ({
-  generateConversationTitle: async () => "Q1 results",
-  getPlatform: () => "windows-com",
-  insertTable: vi.fn().mockResolvedValue({ success: true }),
-  updateChart: vi.fn().mockResolvedValue({ success: true }),
-  updateTextShape: vi.fn().mockResolvedValue({ success: true }),
+  available: () => true,
+  apply: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock("../../services/unified-office-service.js", () => ({
-  UnifiedOfficeService: office,
+vi.mock("../../services/powerpoint.js", () => ({
+  powerPoint: office,
 }));
 vi.mock("../../config/firebase.js", () => ({
   auth: { currentUser: { getIdToken: async () => "test-token" } },
 }));
 
-const shape = { shapeId: 7, slideId: 256, slideIndex: 2, shapeType: "table" };
+const shape = {
+  hostRevision: "table-before",
+  shapeId: 7,
+  slideId: 256,
+  slideIndex: 2,
+  shapeType: "table",
+};
 const tag = {
   id: "revenue",
   name: "Revenue",
@@ -140,20 +143,40 @@ describe("reviewing a proposal", () => {
     expect(table.renderRoot.querySelector("sup")?.title).toBe(
       "income.csv · B2",
     );
-    expect(office.insertTable).not.toHaveBeenCalled();
+    expect(office.apply).not.toHaveBeenCalled();
     table.renderRoot
       .querySelector<HTMLButtonElement>(".insert-button")!
       .click();
-    expect(office.insertTable).toHaveBeenCalledWith(
-      [["$1,200"]],
-      true,
-      7,
-      256,
-      2,
-    );
+    expect(office.apply).toHaveBeenCalledWith({
+      kind: "table",
+      values: [["$1,200"]],
+      shapeId: 7,
+      slideId: 256,
+      hostRevision: "table-before",
+    });
   });
 
   it("uses the original slide and shape for both chart and text updates", async () => {
+    setTags([
+      {
+        ...tag,
+        content: [
+          {
+            ...tag.content[0],
+            shapeType: "chart",
+            hostRevision: "chart-before",
+          },
+          {
+            shapeId: 8,
+            slideId: 263,
+            slideIndex: 4,
+            shapeType: "text",
+            content: "Results for Q1",
+            hostRevision: "text-before",
+          },
+        ],
+      },
+    ]);
     const cell = (value: string, oldValue = value) => ({
       value,
       oldValue,
@@ -204,28 +227,27 @@ describe("reviewing a proposal", () => {
     chart.renderRoot
       .querySelector<HTMLButtonElement>(".insert-button")!
       .click();
-    expect(office.updateChart).toHaveBeenCalledWith({
+    expect(office.apply).toHaveBeenCalledWith({
       slideId: 256,
-      slideIndex: 2,
+      kind: "chart",
+      hostRevision: "chart-before",
       shapeId: 7,
-      worksheetData: [
+      values: [
         ["Quarter", "Revenue"],
         ["Q1", "120"],
       ],
-      series: [{ name: "Revenue", values: [120] }],
     });
     const text = messages.querySelector("diamyn-text-diff")!.shadowRoot!;
     expect(text.textContent).toContain("slide 263, shape 8");
     text.querySelector<HTMLButtonElement>(".insert-btn")!.click();
-    expect(office.updateTextShape).toHaveBeenCalledWith(
-      8,
-      "Q1 results",
-      true,
-      "replace",
-      263,
-      4,
-    );
-    expect(office.insertTable).not.toHaveBeenCalled();
+    expect(office.apply).toHaveBeenCalledWith({
+      kind: "text",
+      shapeId: 8,
+      slideId: 263,
+      hostRevision: "text-before",
+      text: "Q1 results",
+    });
+    expect(office.apply).toHaveBeenCalledTimes(2);
   });
 
   it("retries only proposal generation when the first stream fails", async () => {

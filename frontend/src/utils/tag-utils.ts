@@ -1,7 +1,5 @@
-import type { SlideMetadata } from "../types/office.js";
-
 export interface TagTitleData {
-  slideMetadata: Pick<SlideMetadata, "slideIndex">;
+  slideMetadata: { slideIndex: number };
   shapes: ReadonlyArray<{
     shapeType?: string;
     type?: string;

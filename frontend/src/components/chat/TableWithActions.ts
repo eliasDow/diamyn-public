@@ -4,7 +4,7 @@ import {
   renderTable,
   type DisplayCell,
 } from "../../services/chat/table-renderer.js";
-import { UnifiedOfficeService } from "../../services/unified-office-service.js";
+import { powerPoint } from "../../services/powerpoint.js";
 import type { TagChatChart, TagChatTable } from "../../types.js";
 import { showToast } from "../ui/Toast.js";
 import { styles } from "./TableWithActions.styles.js";
@@ -16,16 +16,6 @@ function rowsOf(grid: Grid) {
   const rows: DisplayCell[][] = Array.from({ length: grid.rowCount }, () => []);
   for (const cell of cells) rows[cell.rowIndex][cell.colIndex] = cell;
   return rows;
-}
-
-function chartSeries([headers, ...rows]: string[][]) {
-  return headers.slice(1).map((name, i) => ({
-    name,
-    values: rows.map((row) => {
-      const value = row[i + 1].replace(/,/g, "").trim();
-      return value ? Number(value) : "";
-    }),
-  }));
 }
 
 @customElement("diamyn-table-with-actions")
@@ -42,10 +32,9 @@ export class TableWithActions extends LitElement {
     const chart = "excelCells" in grid;
     const cells = chart ? grid.excelCells : grid.cells;
     const count = cells.filter((cell) => cell.oldValue !== undefined).length;
-    const { tagName, slideId, shapeId } = grid.metadata;
+    const { tagName, slideId, shapeId, hostRevision } = grid.metadata;
     const canApply =
-      Boolean(shapeId && slideId) &&
-      UnifiedOfficeService.getPlatform() === "windows-com";
+      Boolean(shapeId && slideId && hostRevision) && powerPoint.available();
     return html`
       <div class="table-section ${this.expanded ? "expanded" : ""}">
         <button
@@ -72,7 +61,9 @@ export class TableWithActions extends LitElement {
                       >
                         ${this.applying ? "Updating…" : "Update"}
                       </button>`
-                    : nothing}
+                    : powerPoint.available()
+                      ? html`<span>Tag again to update</span>`
+                      : nothing}
                 </div>
                 <div class="table-scroll">
                   <table>
@@ -144,31 +135,17 @@ export class TableWithActions extends LitElement {
 
   private async apply() {
     const grid = this.tableData;
-    const { shapeId, slideId, slideIndex } = grid.metadata;
-    if (this.applying || !shapeId || !slideId) return;
+    const { shapeId, slideId, hostRevision } = grid.metadata;
+    if (this.applying || !shapeId || !slideId || !hostRevision) return;
     this.applying = true;
     try {
-      const data = this.values();
-      const result =
-        "excelCells" in grid
-          ? await UnifiedOfficeService.updateChart({
-              shapeId,
-              slideId,
-              slideIndex,
-              worksheetData: data,
-              series: grid.updatedSeries?.length
-                ? grid.updatedSeries
-                : chartSeries(data),
-            })
-          : await UnifiedOfficeService.insertTable(
-              data,
-              true,
-              shapeId,
-              slideId,
-              slideIndex,
-            );
-      if (!result.success)
-        throw new Error(result.message || "PowerPoint rejected the update.");
+      await powerPoint.apply({
+        kind: "excelCells" in grid ? "chart" : "table",
+        shapeId,
+        slideId,
+        hostRevision,
+        values: this.values(),
+      });
       showToast("Updated in PowerPoint", "success");
     } catch (error) {
       showToast(

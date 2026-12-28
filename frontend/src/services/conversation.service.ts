@@ -2,7 +2,6 @@ import { ConversationsApi } from "./api/conversations.js";
 import { addConversationToUserWorkspace } from "./api/userWorkspace.js";
 import { MessageService } from "./chat/MessageService.js";
 import { NavigationService } from "./navigation.service.js";
-import { UnifiedOfficeService } from "./unified-office-service.js";
 
 export class ConversationService {
   private static instance = new ConversationService();
@@ -29,8 +28,7 @@ export class ConversationService {
     };
   }
 
-  async createConversation(workspaceId: string | null) {
-    const title = await UnifiedOfficeService.generateConversationTitle();
+  async createConversation(workspaceId: string | null, title: string) {
     const conversation = await ConversationsApi.createConversation(title);
     if (workspaceId)
       await addConversationToUserWorkspace(workspaceId, conversation.id);

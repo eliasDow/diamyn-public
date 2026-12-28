@@ -2,7 +2,7 @@ import { html } from "lit";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fixture } from "../../../test/fixture.js";
 import { apiService } from "../../../services/api-service.js";
-import { UnifiedOfficeService } from "../../../services/unified-office-service.js";
+import { powerPoint } from "../../../services/powerpoint.js";
 import type { ContentManager } from "../ContentManager.js";
 import "../ContentManager.js";
 
@@ -38,8 +38,8 @@ vi.mock("../../../services/store.js", () => ({
     },
   },
 }));
-vi.mock("../../../services/unified-office-service.js", () => ({
-  UnifiedOfficeService: { getSelectedContent: vi.fn() },
+vi.mock("../../../services/powerpoint.js", () => ({
+  powerPoint: { available: () => true, selection: vi.fn() },
 }));
 
 async function mount() {
@@ -66,20 +66,18 @@ describe("Content manager", () => {
   });
 
   it("creates a tag from the selected PowerPoint content", async () => {
-    vi.mocked(UnifiedOfficeService.getSelectedContent).mockResolvedValue({
-      type: "SELECTED_CONTENT",
-      data: {
-        slideMetadata: { slideId: 20, slideIndex: 3, title: "Results" },
-        shapes: [
-          {
-            shapeId: 12,
-            slideId: 20,
-            slideIndex: 3,
-            shapeType: "text",
-            content: "Revenue grew",
-          },
-        ],
-      },
+    vi.mocked(powerPoint.selection).mockResolvedValue({
+      slideMetadata: { slideId: 20, slideIndex: 3, title: "Results" },
+      shapes: [
+        {
+          shapeId: 12,
+          hostRevision: "snapshot",
+          slideId: 20,
+          slideIndex: 3,
+          shapeType: "text",
+          content: "Revenue grew",
+        },
+      ],
     });
     const element = await mount();
     element.shadowRoot
@@ -90,15 +88,17 @@ describe("Content manager", () => {
       "workspace",
       expect.objectContaining({
         name: "Slide 3 Text",
-        content: [expect.objectContaining({ shapeId: 12 })],
+        content: [
+          expect.objectContaining({ shapeId: 12, hostRevision: "snapshot" }),
+        ],
       }),
     );
   });
 
   it("does not create a tag when selection retrieval fails", async () => {
-    vi.mocked(UnifiedOfficeService.getSelectedContent).mockResolvedValue({
-      type: "SELECTED_CONTENT",
-      data: { success: false, message: "No selection" },
+    vi.mocked(powerPoint.selection).mockResolvedValue({
+      shapes: [],
+      slideMetadata: { slideId: 20, slideIndex: 3, title: "Results" },
     });
     const element = await mount();
     const toast = vi.fn();
@@ -122,7 +122,7 @@ describe("Content manager", () => {
       ?.querySelector<HTMLButtonElement>(".create-tag-btn")
       ?.click();
     await settle();
-    expect(UnifiedOfficeService.getSelectedContent).not.toHaveBeenCalled();
+    expect(powerPoint.selection).not.toHaveBeenCalled();
     expect(apiService.createTag).not.toHaveBeenCalled();
   });
 

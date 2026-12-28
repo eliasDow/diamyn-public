@@ -37,10 +37,6 @@ namespace DiamynPowerPointAddIn
             this.tab1 = this.Factory.CreateRibbonTab();
             this.diamynGroup = this.Factory.CreateRibbonGroup();
             this.btnToggleTaskPane = this.Factory.CreateRibbonButton();
-            this.btnGetSlideText = this.Factory.CreateRibbonButton();
-            this.btnDetectTables = this.Factory.CreateRibbonButton();
-            this.btnAnalyzeFormatting = this.Factory.CreateRibbonButton();
-            this.btnUploadSlideData = this.Factory.CreateRibbonButton();
             this.tab1.SuspendLayout();
             this.diamynGroup.SuspendLayout();
             this.SuspendLayout();
@@ -56,16 +52,12 @@ namespace DiamynPowerPointAddIn
             // diamynGroup
             //
             this.diamynGroup.Items.Add(this.btnToggleTaskPane);
-            this.diamynGroup.Items.Add(this.btnGetSlideText);
-            this.diamynGroup.Items.Add(this.btnDetectTables);
-            this.diamynGroup.Items.Add(this.btnAnalyzeFormatting);
-            this.diamynGroup.Items.Add(this.btnUploadSlideData);
             this.diamynGroup.Label = "Diamyn";
             this.diamynGroup.Name = "diamynGroup";
             //
             // btnToggleTaskPane
             //
-            this.btnToggleTaskPane.Label = "Launch Assistant";
+            this.btnToggleTaskPane.Label = "Open Diamyn";
             this.btnToggleTaskPane.Image = global::DiamynPowerPointAddIn.Properties.Resources.diamyn_logo;
             this.btnToggleTaskPane.Name = "btnToggleTaskPane";
             this.btnToggleTaskPane.ControlSize = Microsoft.Office.Core.RibbonControlSize.RibbonControlSizeLarge;
@@ -79,7 +71,6 @@ namespace DiamynPowerPointAddIn
             this.Name = "DiamynRibbon";
             this.RibbonType = "Microsoft.PowerPoint.Presentation";
             this.Tabs.Add(this.tab1);
-            this.Load += new Microsoft.Office.Tools.Ribbon.RibbonUIEventHandler(this.DiamynRibbon_Load);
             this.tab1.ResumeLayout(false);
             this.tab1.PerformLayout();
             this.diamynGroup.ResumeLayout(false);
@@ -93,9 +84,5 @@ namespace DiamynPowerPointAddIn
         internal Microsoft.Office.Tools.Ribbon.RibbonTab tab1;
         internal Microsoft.Office.Tools.Ribbon.RibbonGroup diamynGroup;
         internal Microsoft.Office.Tools.Ribbon.RibbonButton btnToggleTaskPane;
-        internal Microsoft.Office.Tools.Ribbon.RibbonButton btnGetSlideText;
-        internal Microsoft.Office.Tools.Ribbon.RibbonButton btnDetectTables;
-        internal Microsoft.Office.Tools.Ribbon.RibbonButton btnAnalyzeFormatting;
-        internal Microsoft.Office.Tools.Ribbon.RibbonButton btnUploadSlideData;
     }
 }

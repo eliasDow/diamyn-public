@@ -4,6 +4,7 @@ import { ApiCore } from "./core.js";
 import { readServerEvents } from "./sse.js";
 
 export interface TagContent {
+  hostRevision?: string;
   content?: string;
   shapeId: number;
   slideId: number;

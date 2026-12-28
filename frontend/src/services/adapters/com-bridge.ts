@@ -1,4 +1,8 @@
-import { OFFICE_CONFIG } from "../../config/office.js";
+declare global {
+  interface Window {
+    chrome?: { webview?: WebViewPort };
+  }
+}
 
 export interface WebViewPort {
   addEventListener(
@@ -13,8 +17,6 @@ export interface WebViewPort {
 }
 
 const responseTypes: Record<string, string> = {
-  DETECT_TABLES: "TABLES_DETECTED",
-  INSERT_AT_SELECTION: "INSERTED_AT_SELECTION",
   UPDATE_TABLE: "TABLE_UPDATED",
   UPDATE_TEXT_SHAPE: "TEXT_SHAPE_UPDATED",
   INSERT_CHART_DATA: "CHART_DATA_INSERTED",
@@ -25,15 +27,12 @@ export class ComBridge {
   constructor(
     private readonly port: () => WebViewPort | undefined = () =>
       window.chrome?.webview,
-    private readonly timeoutMs: number = OFFICE_CONFIG.COM_MESSAGE_TIMEOUT,
+    private readonly timeoutMs: number = 20_000,
   ) {}
 
   request<T>(type: string, data: unknown = {}): Promise<T> {
     const port = this.port();
-    if (!port)
-      return Promise.reject(
-        new Error(OFFICE_CONFIG.MESSAGES.COM_NOT_AVAILABLE),
-      );
+    if (!port) return Promise.reject(new Error("PowerPoint is not available"));
     const requestId = crypto.randomUUID();
     const expectedType =
       responseTypes[type] ?? (type.startsWith("GET_") ? type.slice(4) : type);
@@ -78,7 +77,7 @@ export class ComBridge {
       };
       const timer = setTimeout(() => {
         cleanup();
-        reject(new Error(`${OFFICE_CONFIG.MESSAGES.COM_TIMEOUT}: ${type}`));
+        reject(new Error(`PowerPoint timed out: ${type}`));
       }, this.timeoutMs);
       try {
         port.addEventListener("message", receive);
