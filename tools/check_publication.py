@@ -1,17 +1,15 @@
-"""Check the curated source tree for accidentally included credential artifacts.
+"""Check files visible to Git. Report paths and rule names only."""
 
-This deliberately reports paths and rule names, never matched secret values.
-It is a source-tree check, not a Git-history or dependency vulnerability audit.
-"""
-
+import os
 import re
+import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-IGNORED = {
-    ".git",
+BUILD_DIRS = {
     "node_modules",
     ".venv",
+    "venv",
     ".diamyn-data",
     "__pycache__",
     ".pytest_cache",
@@ -22,9 +20,25 @@ IGNORED = {
     "obj",
     "packages",
 }
-FORBIDDEN_SUFFIXES = {".pfx", ".p12", ".pem", ".key", ".exe", ".msi"}
+EXCLUDED = {
+    ".pfx",
+    ".p12",
+    ".pem",
+    ".key",
+    ".exe",
+    ".msi",
+    ".dll",
+    ".vsto",
+    ".pyc",
+    ".sqlite",
+    ".sqlite3",
+    ".db",
+    ".log",
+}
 PATTERNS = {
-    "private key": re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
+    "private key": re.compile(
+        r"-----BEGIN (?:RSA |EC |OPENSSH |ENCRYPTED )?PRIVATE KEY-----"
+    ),
     "provider key": re.compile(
         r"\b(?:AIza[\w-]{35}|sk-(?:proj-|or-v1-)[A-Za-z0-9_-]{24,})\b"
     ),
@@ -35,21 +49,39 @@ PATTERNS = {
 }
 
 
-def check():
+def excluded(path: Path) -> bool:
+    name = path.name.lower()
+    return (
+        (name.startswith(".env") and name != ".env.example")
+        or name == "users.json"
+        or (name.endswith(".json") and "service-account" in name)
+        or path.suffix.lower() in EXCLUDED
+        or re.search(r"\.(?:db|sqlite3?)-(?:wal|shm|journal)$", name) is not None
+        or any(part.lower() in BUILD_DIRS for part in path.parts[:-1])
+    )
+
+
+def files(root: Path):
+    # --exclude-standard applies to untracked files. A force-added .env still appears.
+    output = subprocess.check_output(
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        cwd=root,
+    )
+    return [Path(os.fsdecode(name)) for name in output.split(b"\0") if name]
+
+
+def check(root: Path = ROOT) -> bool:
     failures = []
     checked = 0
-    for path in ROOT.rglob("*"):
-        relative = path.relative_to(ROOT)
-        if any(part in IGNORED for part in relative.parts) or not path.is_file():
-            continue
-        if path.suffix.lower() in FORBIDDEN_SUFFIXES or path.name == "users.json":
+    for relative in files(root):
+        path = root / relative
+        if path.is_symlink() or excluded(relative):
             failures.append(f"{relative}: excluded artifact")
             continue
-        if path.name.startswith(".env") and path.name != ".env.example":
-            # Local configuration is permitted only if Git ignores it. Never print it.
+        if not path.is_file():
             continue
         try:
-            content = path.read_text()
+            content = path.read_text(encoding="utf-8")
         except UnicodeDecodeError:
             continue
         checked += 1
@@ -58,7 +90,7 @@ def check():
                 failures.append(f"{relative}: {name}")
     for failure in failures:
         print(failure)
-    print(f"Checked {checked} text files; {len(failures)} findings.")
+    print(f"Checked {checked} text files. Found {len(failures)} issues.")
     return bool(failures)
 
 

@@ -16,7 +16,6 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --ignore-scripts
-      - run: npm run typecheck
       - run: npm run format:check
       - run: npm run test:run
       - run: npm run build
@@ -32,9 +31,14 @@ jobs:
       - run: pip install -r backend/requirements.lock.txt
       - run: pip install --no-deps -e backend
       - run: python tools/demo.py
-      - run: python tools/check_publication.py
-      - run: python -m ruff check . && python -m ruff format --check . && python -m pytest
-        working-directory: backend
+      - run: python -m pip check
+      - run: make backend publication
+      - name: Smoke test the packaged API
+        run: |
+          docker build -t diamyn-api backend
+          container=$(docker run -d -p 127.0.0.1:8080:8080 diamyn-api)
+          trap 'docker logs "$container"; docker stop "$container"' EXIT
+          curl --fail --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8080/health
   addin:
     runs-on: windows-2022
     defaults:

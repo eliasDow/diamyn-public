@@ -1,0 +1,10 @@
+*
+!pyproject.toml
+!requirements.lock.txt
+!src
+!src/diamyn
+!src/diamyn/**
+src/**/*.egg-info
+**/__pycache__
+**/*.pyc
+**/.env*
