@@ -26,16 +26,14 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("tag chat streaming contract", () => {
   it("posts the workspace and linked sources together as JSON", async () => {
-    const send = vi
-      .spyOn(ApiCore, "authenticatedFetch")
-      .mockResolvedValue(
-        response([
-          {
-            stage: "complete",
-            result: { updated_tags: [], text_refinements: [] },
-          },
-        ]),
-      );
+    const send = vi.spyOn(ApiCore, "authenticatedFetch").mockResolvedValue(
+      response([
+        {
+          stage: "complete",
+          result: { updated_tags: [], text_refinements: [] },
+        },
+      ]),
+    );
     const data = {
       ...request,
       linked_files: [{ id: "file", name: "q1.csv", gcsUrl: "/ref/file" }],
