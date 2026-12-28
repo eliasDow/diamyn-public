@@ -97,6 +97,14 @@ class Candidate(Contract):
     edits: Annotated[list[Change], Field(max_length=1000)] = Field(default_factory=list)
     questions: Annotated[list[Text], Field(max_length=20)] = Field(default_factory=list)
 
+    @model_validator(mode="after")
+    def explicit_answer(self):
+        if "edits" not in self.model_fields_set and not self.questions:
+            raise ValueError("Return edits or a question")
+        if any(not question.strip() for question in self.questions):
+            raise ValueError("Questions must not be blank")
+        return self
+
 
 class CellEdit(Target):
     row: Index

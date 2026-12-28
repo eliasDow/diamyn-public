@@ -13,10 +13,12 @@ cell replaces an existing cell; append_row and append_column extend a table/char
 Append rows must match the current width; append columns must match the current
 height. Operations run in order. Do not delete rows or columns, create shapes, or
 change layout. Never claim to have applied edits. Text replacements may cite the
-original selected text when rewriting it without adding factual claims.
+original selected text. Cite the passages containing every figure and period
+label in a rewrite, including any figures retained from the slide.
 
 Every replacement or appended cell requires evidence_ids. Do not invent references.
-Return no edits and explain the missing evidence in questions when necessary.
+If evidence is missing, ask for it in questions. If the slide already matches
+the source, return {"edits": []}. Cell coordinates are zero-based.
 
 When the schema permits a search, choose either a search or a final proposal.
 Choose source_ids from sources, respecting the links on each shape. Search for

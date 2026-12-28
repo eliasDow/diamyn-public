@@ -62,6 +62,26 @@ def supported(value: str, passages: list[str]) -> bool:
     )
 
 
+# Keep period labels like Q1 and amounts with suffixes like $5M intact.
+TEXT_TOKEN = re.compile(
+    AMOUNT.pattern + r"|(?P<label>[\w$€£+−-]+(?:[.,]\w+)*%?)", re.VERBOSE
+)
+
+
+def figures(text: str):
+    for token in TEXT_TOKEN.finditer(compact_amounts(text)):
+        if token["number"]:
+            yield (
+                token["open"],
+                token["sign"],
+                token["currency"],
+                digits(token["number"]),
+                token["percent"],
+            )
+        elif any(char.isdigit() for char in token["label"]):
+            yield token["label"]
+
+
 def check_evidence(
     shape: Shape,
     value: EvidenceValue,
@@ -83,8 +103,15 @@ def check_evidence(
                 )
         elif item["document_id"] not in allowed_sources:
             raise ValueError("Evidence is not linked to this shape")
-        else:
-            passages.append(item["text"])
+        passages.append(item["text"])
 
-    if shape.kind != "text" and not supported(value.value, passages):
+    if shape.kind == "text":
+        if not value.value.strip():
+            raise ValueError("Replacement text must not be empty")
+        cited = {figure for passage in passages for figure in figures(passage)}
+        if not cited.issuperset(figures(value.value)):
+            raise ValueError(
+                "A figure in the rewritten text is missing from its citations"
+            )
+    elif not supported(value.value, passages):
         raise ValueError("Proposed cell value is not present in cited source evidence")

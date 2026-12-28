@@ -68,6 +68,8 @@ def test_end_to_end_upload_propose_read_and_owner_isolation(app, client):
 @pytest.mark.parametrize(
     "output",
     [
+        "{}",
+        '{"questions": [" "]}',
         '{"edits": [',
         '{"edits":[],"edits":[]}',
         '{"edits":[{"kind":"delete"}]}',
