@@ -3,20 +3,12 @@ import { customElement, property, state } from "lit/decorators.js";
 import { ConversationsApi } from "../../services/api/conversations.js";
 import {
   appStore,
+  type Conversation,
   setConversations,
   setCurrentConversation,
-} from "../../services/state/index.js";
+} from "../../services/store.js";
 import { styles } from "./ConversationDropdown.styles.js";
 import { showToast } from "./Toast.js";
-
-interface Conversation {
-  id: string;
-  title: string;
-  created: string;
-  updated: string;
-  createdAt: string;
-  userId: string;
-}
 
 @customElement("diamyn-conversation-dropdown")
 export class ConversationDropdown extends LitElement {
@@ -161,12 +153,14 @@ export class ConversationDropdown extends LitElement {
     e.stopPropagation();
   }
 
-  private async _loadConversations(_forceRefresh = false) {
+  private async _loadConversations() {
     this.isLoading = true;
 
     try {
-      // Always fetch fresh data - no caching for conversations
-      const response = await ConversationsApi.getConversations(20);
+      const workspace = appStore.get().userWorkspaceId;
+      if (!workspace) return;
+      const response = await ConversationsApi.getConversations(workspace, 20);
+      if (workspace !== appStore.get().userWorkspaceId) return;
 
       this.conversations = response.conversations.map((conversation) => ({
         ...conversation,
@@ -241,16 +235,5 @@ export class ConversationDropdown extends LitElement {
     } catch (error) {
       return dateString;
     }
-  }
-
-  // Public method to refresh conversations
-  async refreshConversations(forceRefresh = true) {
-    await this._loadConversations(forceRefresh);
-  }
-
-  // Public method to update current conversation
-  updateCurrentConversation(id: string | null, title: string) {
-    this.currentConversationId = id;
-    this.currentTitle = title;
   }
 }

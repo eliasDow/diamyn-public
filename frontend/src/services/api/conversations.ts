@@ -72,7 +72,10 @@ export class ConversationsApi {
   /**
    * Get conversations list with authentication
    */
-  static async getConversations(limit: number = 50): Promise<{
+  static async getConversations(
+    workspaceId: string,
+    limit: number = 50,
+  ): Promise<{
     conversations: Array<{
       id: string;
       title: string;
@@ -81,7 +84,7 @@ export class ConversationsApi {
     }>;
   }> {
     const response = await ApiCore.authenticatedFetch(
-      `${ENDPOINTS.CONVERSATIONS}?limit=${limit}`,
+      `${ENDPOINTS.CONVERSATIONS}?workspaceId=${encodeURIComponent(workspaceId)}&limit=${limit}`,
       {
         method: "GET",
       },

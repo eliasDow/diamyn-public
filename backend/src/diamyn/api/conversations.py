@@ -17,7 +17,14 @@ def store():
 @authenticated
 def conversations():
     if request.method == "GET":
-        return jsonify(conversations=store().list(g.owner, "conversations")[::-1][:100])
+        workspace = request.args.get("workspaceId")
+        limit = min(100, max(1, request.args.get("limit", 100, type=int)))
+        history = store().list(g.owner, "conversations")
+        if workspace:
+            store().get(g.owner, "workspaces", workspace)
+            history = [item for item in history if item.get("workspaceId") == workspace]
+        history.sort(key=lambda item: item["updatedAt"], reverse=True)
+        return jsonify(conversations=history[:limit])
     data = payload()
     return jsonify(
         store().create(

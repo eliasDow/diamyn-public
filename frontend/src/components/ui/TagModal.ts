@@ -29,6 +29,7 @@ interface TagData {
   };
   source: string;
   created: string;
+  createdAt?: string;
   updated: string;
   fileIds?: string[];
 }
@@ -51,9 +52,8 @@ export class TagModal extends LitElement {
         <div class="modal-header">
           <h2 class="modal-title">${this.tag.name}</h2>
           <p class="modal-subtitle">
-            📄 ${this.tag.slideMetadata.title} (Slide
+            ${this.tag.slideMetadata.title} (Slide
             ${this.tag.slideMetadata.slideIndex})
-            <!-- <span class="source-badge">${this.tag.source}</span> -->
           </p>
         </div>
 
@@ -78,7 +78,10 @@ export class TagModal extends LitElement {
 
         <div class="modal-footer">
           <span class="timestamp"
-            >Created: ${new Date(this.tag.created).toLocaleString()}</span
+            >Created:
+            ${new Date(
+              this.tag.createdAt ?? this.tag.created,
+            ).toLocaleString()}</span
           >
         </div>
       </div>

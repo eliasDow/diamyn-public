@@ -1,21 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  addChatMessage,
-  addConversation,
   addFile,
   addTag,
   appStore,
-  clearCache,
-  clearChatMessages,
-  getApiCache,
-  invalidateApiCache,
-  isApiCacheValid,
-  removeConversation,
   removeFile,
   removeTag,
   resetStore,
-  setApiCache,
-  setChatMessages,
   setConversations,
   setCurrentConversation,
   setFiles,
@@ -24,28 +14,16 @@ import {
   setSelectedTab,
   setTags,
   setUserWorkspaceId,
-  updateConversation,
   updateFile,
   updateTag,
-  type ChatMessage,
   type Conversation,
   type File,
   type Tag,
-} from "../index.js";
+} from "../store.js";
 
-// Mock StorageService
-vi.mock("../../storage.js", () => ({
-  StorageService: {
-    get: vi.fn(),
-    set: vi.fn(),
-    remove: vi.fn(),
-  },
-}));
-
-describe("Enhanced Store", () => {
+describe("Workspace store", () => {
   beforeEach(() => {
     resetStore();
-    clearCache();
     vi.clearAllMocks();
   });
 
@@ -56,7 +34,6 @@ describe("Enhanced Store", () => {
       expect(state.selectedTab).toBe("chat");
       expect(state.tags).toEqual([]);
       expect(state.files).toEqual([]);
-      expect(state.chatMessages).toEqual([]);
       expect(state.conversations).toEqual([]);
       expect(state.currentConversationId).toBeNull();
       expect(state.currentConversationTitle).toBe("New Conversation");
@@ -165,33 +142,6 @@ describe("Enhanced Store", () => {
     });
   });
 
-  describe("Chat Management", () => {
-    const mockMessage: ChatMessage = {
-      id: "msg-1",
-      role: "user",
-      content: {
-        text: "Hello world",
-      },
-      timestamp: "2023-01-01T00:00:00Z",
-    };
-
-    it("should set chat messages", () => {
-      setChatMessages([mockMessage]);
-      expect(appStore.get().chatMessages).toEqual([mockMessage]);
-    });
-
-    it("should add chat message", () => {
-      addChatMessage(mockMessage);
-      expect(appStore.get().chatMessages).toEqual([mockMessage]);
-    });
-
-    it("should clear chat messages", () => {
-      addChatMessage(mockMessage);
-      clearChatMessages();
-      expect(appStore.get().chatMessages).toEqual([]);
-    });
-  });
-
   describe("Conversation Management", () => {
     const mockConversation: Conversation = {
       id: "conv-1",
@@ -207,25 +157,6 @@ describe("Enhanced Store", () => {
       expect(appStore.get().conversations).toEqual([mockConversation]);
     });
 
-    it("should add conversation", () => {
-      addConversation(mockConversation);
-      expect(appStore.get().conversations).toEqual([mockConversation]);
-    });
-
-    it("should update conversation", () => {
-      addConversation(mockConversation);
-      updateConversation("conv-1", { title: "Updated Title" });
-
-      const updated = appStore.get().conversations[0];
-      expect(updated.title).toBe("Updated Title");
-    });
-
-    it("should remove conversation", () => {
-      addConversation(mockConversation);
-      removeConversation("conv-1");
-      expect(appStore.get().conversations).toEqual([]);
-    });
-
     it("should set current conversation", () => {
       setCurrentConversation("conv-1", "Active Chat");
       const state = appStore.get();
@@ -234,59 +165,50 @@ describe("Enhanced Store", () => {
     });
   });
 
-  describe("API Cache Management", () => {
-    it("should set and get cache", () => {
-      const testData = { result: "test" };
-      setApiCache("test-key", testData);
+  it("removes a file and all its links in one state change", () => {
+    const files = ["one", "two"].map((id) => ({
+      id,
+      name: id,
+      url: "/ref/" + id,
+      size: 1,
+      extension: ".csv",
+      created: "",
+      updated: "",
+    }));
+    setFiles(files);
+    setSelectedFiles(["one", "two"]);
+    setTags(
+      [["one", "two"], ["one"], ["two"]].map((fileIds, i) => ({
+        id: String(i),
+        name: "tag",
+        label: "tag",
+        fileIds,
+      })),
+    );
+    const changed = vi.fn();
+    const unsubscribe = appStore.listen(changed);
+    removeFile("one");
+    unsubscribe();
+    expect(changed).toHaveBeenCalledOnce();
+    expect(appStore.get().files).toEqual([files[1]]);
+    expect(appStore.get().selectedFiles).toEqual(["two"]);
+    expect(appStore.get().tags.map((tag) => tag.fileIds)).toEqual([
+      ["two"],
+      [],
+      ["two"],
+    ]);
+  });
 
-      const cached = getApiCache("test-key");
-      expect(cached).toEqual(testData);
-    });
-
-    it("should return null for non-existent cache", () => {
-      const cached = getApiCache("non-existent");
-      expect(cached).toBeNull();
-    });
-
-    it("should validate cache freshness", () => {
-      setApiCache("fresh-key", { data: "fresh" });
-      expect(isApiCacheValid("fresh-key")).toBe(true);
-      expect(isApiCacheValid("non-existent")).toBe(false);
-    });
-
-    it("should invalidate cache", () => {
-      setApiCache("test-key", { data: "test" });
-      invalidateApiCache("test-key");
-
-      const cached = getApiCache("test-key");
-      expect(cached).toBeNull();
-    });
-
-    it("should expire old cache", async () => {
-      // Set cache timeout to 1ms for testing
-      const state = appStore.get();
-      appStore.setKey("cache", {
-        ...state.cache,
-        cacheTimeout: 1,
-      });
-
-      setApiCache("expire-key", { data: "expires" });
-
-      // Wait for expiration
-      await new Promise((resolve) => setTimeout(resolve, 10));
-
-      const cached = getApiCache("expire-key");
-      expect(cached).toBeNull();
-    });
-
-    it("should clear all cache", () => {
-      setApiCache("key1", { data: "test1" });
-      setApiCache("key2", { data: "test2" });
-
-      clearCache();
-
-      expect(getApiCache("key1")).toBeNull();
-      expect(getApiCache("key2")).toBeNull();
+  it("clears stale selections, data and titles on a workspace switch", () => {
+    setUserWorkspaceId("deck-a");
+    setCurrentConversation("q1", "Q1 results");
+    setSelectedFiles(["q1.csv"]);
+    setUserWorkspaceId("deck-b");
+    expect(appStore.get()).toMatchObject({
+      userWorkspaceId: "deck-b",
+      selectedFiles: [],
+      currentConversationId: null,
+      filesLoaded: false,
     });
   });
 

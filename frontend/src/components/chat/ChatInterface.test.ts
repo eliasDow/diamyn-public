@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   appStore,
   resetStore,
+  removeFile,
+  setFiles,
   setTags,
   setUserWorkspaceId,
 } from "../../services/store.js";
@@ -95,7 +97,7 @@ beforeEach(async () => {
       case "/userWorkspaces/deck/files":
         return Response.json({
           ...JSON.parse(String(options.body)),
-          id: "registered",
+          id: JSON.parse(String(options.body)).name,
         });
       default:
         if (path.startsWith("/put/"))
@@ -105,6 +107,7 @@ beforeEach(async () => {
   });
   setUserWorkspaceId("deck");
   setTags([tag]);
+  setFiles([]);
   chat = await fixture<ChatInterface>(
     html`<diamyn-chat-interface></diamyn-chat-interface>`,
   );
@@ -287,5 +290,12 @@ describe("reviewing a proposal", () => {
       "/ref/b.csv",
     ]);
     expect(uploads.shadowRoot!.textContent).not.toContain("Uploading");
+    removeFile("a.csv");
+    await chat.updateComplete;
+    expect(uploads.shadowRoot!.textContent).not.toContain("a.csv");
+    expect(uploads.shadowRoot!.textContent).toContain("b.csv");
+    expect(sessionStorage.getItem("diamyn-deck-current-files")).not.toContain(
+      "/ref/a.csv",
+    );
   });
 });

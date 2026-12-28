@@ -84,9 +84,41 @@ export class ChatInterface extends LitElement {
     super.connectedCallback();
     this.unsubscribe = appStore.subscribe((state) => {
       this.userWorkspaceId = state.userWorkspaceId;
-      this.allFiles = state.files || [];
-      this.allTags = state.tags || [];
-      this.requestUpdate();
+      if (state.files !== this.allFiles && state.filesLoaded) {
+        const urls = new Set(
+          state.files.map((file) => file.url || file.gcsUrl),
+        );
+        const kept = this.files.filter(
+          (file) => !file.gcsUrl || urls.has(file.gcsUrl),
+        );
+        if (kept.length !== this.files.length) {
+          this.files = kept;
+          this.navigationService.storeCurrentFiles(kept);
+        }
+        if (
+          this.retryRequest?.linked_files.some((file) => !urls.has(file.gcsUrl))
+        ) {
+          this.retryRequest = undefined;
+          this.failure =
+            "A source changed. Refresh the attachments and send a new request.";
+        }
+      }
+      if (state.tags !== this.allTags) {
+        this.attachedTags = this.attachedTags.flatMap((tag) => {
+          const current = state.tags.find((item) => item.id === tag.id);
+          return current
+            ? [
+                {
+                  ...tag,
+                  name: current.name,
+                  associatedFileIds: current.fileIds ?? [],
+                },
+              ]
+            : [];
+        });
+      }
+      this.allFiles = state.files;
+      this.allTags = state.tags;
     });
 
     this.dragDropService = new DragDropService(this, {
@@ -110,7 +142,13 @@ export class ChatInterface extends LitElement {
     const controller = (this.pending = new AbortController());
     this.isLoading = true;
     this.attachedTags = [];
-    this.files = this.navigationService.getCurrentFiles();
+    this.files = this.navigationService
+      .getCurrentFiles()
+      .filter(
+        (file) =>
+          !appStore.get().filesLoaded ||
+          this.allFiles.some((source) => source.url === file.gcsUrl),
+      );
     this.conversationId = null;
     this.messages = [];
     this.inputValue = "";

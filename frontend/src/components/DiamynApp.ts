@@ -9,7 +9,7 @@ import {
 } from "../services/navigation.service.js";
 import {
   appStore,
-  loadPersistedStateForWorkspace,
+  setUserWorkspaceId,
   resetStore,
   setSelectedTab,
 } from "../services/store.js";
@@ -76,7 +76,7 @@ export class DiamynApp extends LitElement {
       ]);
       // Sign-out or a newer sign-in can win the race with the workspace request.
       if (session !== this.session) return;
-      loadPersistedStateForWorkspace(workspace.id);
+      setUserWorkspaceId(workspace.id);
       this.screen = "ready";
     } catch (error) {
       if (session !== this.session) return;

@@ -499,3 +499,70 @@ def test_tagged_text_shows_the_cited_slide(app, client):
             "reasoning": "Quarterly — slide 256, shape 8",
         }
     ]
+
+
+def test_delete_file_unlinks_every_tag_but_preserves_other_files_and_sources(client):
+    workspace = client.post(
+        "/userWorkspaces/fetch-or-create", json={"fileHash": "deck"}
+    ).json
+    base = "/userWorkspaces/" + workspace["id"]
+    source = upload(client)
+    first, second = [
+        client.post(
+            base + "/files", json={"name": name, "source_id": source["id"]}
+        ).json["id"]
+        for name in ("first.csv", "second.csv")
+    ]
+    for links in [[first, second], [first], [second]]:
+        assert client.post(base + "/tags", json={"fileIds": links}).status_code == 201
+    url = base + "/files/" + first
+    assert (
+        client.delete(url, headers={"Authorization": "Bearer bob"}).status_code == 404
+    )
+    assert client.delete(url).status_code == 200
+    assert [tag["fileIds"] for tag in client.get(base + "/tags").json] == [
+        [second],
+        [],
+        [second],
+    ]
+    assert [file["id"] for file in client.get(base + "/files").json] == [second]
+    assert client.get("/sources/" + source["id"]).status_code == 200
+    assert client.post(base + "/tags", json={"fileIds": [first]}).status_code == 404
+
+
+def test_linking_several_tags_rolls_back_if_a_tag_is_missing(client):
+    workspace = client.post(
+        "/userWorkspaces/fetch-or-create", json={"fileHash": "deck"}
+    ).json
+    base = "/userWorkspaces/" + workspace["id"]
+    file = client.post(base + "/files", json={"source_id": upload(client)["id"]}).json
+    tag = client.post(base + "/tags", json={"fileIds": []}).json
+    response = client.post(
+        base + "/tags/bulk-link-files",
+        json={
+            "fileIds": [file["id"]],
+            "tagIds": [tag["id"], "missing"],
+        },
+    )
+    assert response.status_code == 404
+    assert client.get(base + "/tags").json == [tag]
+
+
+def test_conversation_picker_filters_by_workspace_before_limiting(client):
+    def create(name):
+        workspace = client.post(
+            "/userWorkspaces/fetch-or-create", json={"fileHash": name}
+        ).json["id"]
+        conversation = client.post("/conversations", json={"title": name}).json
+        client.post(
+            f"/userWorkspaces/{workspace}/conversations/add",
+            json={"conversationId": conversation["id"]},
+        )
+        return workspace
+
+    first = create("Q1")
+    create("Q2")
+    response = client.get(
+        "/conversations", query_string={"workspaceId": first, "limit": 1}
+    )
+    assert [item["title"] for item in response.json["conversations"]] == ["Q1"]

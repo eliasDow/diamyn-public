@@ -32,6 +32,9 @@ export class ContentManager extends LitElement {
     super.connectedCallback();
     this.unsubscribe = appStore.subscribe((state) => {
       this.tags = state.tags;
+      if (this.selectedTag)
+        this.selectedTag =
+          state.tags.find((tag) => tag.id === this.selectedTag.id) ?? null;
       this.files = state.files;
       this.userWorkspaceId = state.userWorkspaceId || "";
       this.selectedTab = state.selectedTab;

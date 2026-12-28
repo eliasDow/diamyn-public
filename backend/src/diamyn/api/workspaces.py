@@ -7,6 +7,7 @@ from flask import Blueprint, current_app, g, jsonify, request
 from werkzeug.exceptions import BadRequest
 
 from diamyn.api.auth import authenticated
+from diamyn.api.payload import payload
 from diamyn.api.sources import source_id
 
 bp = Blueprint("workspaces", __name__, url_prefix="/userWorkspaces")
@@ -19,13 +20,6 @@ def records():
 def namespace(workspace, collection):
     records().get(g.owner, "workspaces", workspace)
     return f"{workspace}:{collection}"
-
-
-def payload():
-    value = request.get_json()
-    if not isinstance(value, dict):
-        raise BadRequest("Expected an object")
-    return value
 
 
 @bp.post("/fetch-or-create")
@@ -70,7 +64,15 @@ def files(workspace):
 def file(workspace, record_id):
     collection = namespace(workspace, "files")
     if request.method == "DELETE":
-        records().delete(g.owner, collection, record_id)
+        # A workspace file is a link. Saved proposals still reference the source version.
+        with records().transaction():
+            records().delete(g.owner, collection, record_id)
+            tags = namespace(workspace, "tags")
+            for tag in records().list(g.owner, tags):
+                links = tag.get("fileIds", [])
+                if record_id in links:
+                    remaining = [key for key in links if key != record_id]
+                    records().update(g.owner, tags, tag["id"], {"fileIds": remaining})
         return jsonify(success=True)
     data = payload()
     data.pop("id", None)
@@ -85,8 +87,10 @@ def tags(workspace):
     if request.method == "GET":
         return jsonify(records().list(g.owner, collection))
     data = payload()
-    validate_files(workspace, data.get("fileIds", []))
-    return jsonify(records().create(g.owner, collection, data)), 201
+    with records().transaction():
+        validate_files(workspace, data.get("fileIds", []))
+        result = records().create(g.owner, collection, data)
+    return jsonify(result), 201
 
 
 @bp.route("/<workspace>/tags/<record_id>", methods=["PUT", "DELETE"])
@@ -97,8 +101,9 @@ def tag(workspace, record_id):
         records().delete(g.owner, collection, record_id)
     else:
         data = payload()
-        validate_files(workspace, data.get("fileIds", []))
-        records().update(g.owner, collection, record_id, data)
+        with records().transaction():
+            validate_files(workspace, data.get("fileIds", []))
+            records().update(g.owner, collection, record_id, data)
     return jsonify(success=True)
 
 
@@ -107,7 +112,29 @@ def validate_files(workspace, file_ids):
         raise BadRequest("Expected at most 20 linked file IDs")
     collection = namespace(workspace, "files")
     for file_id in file_ids:
+        if not isinstance(file_id, str) or not file_id:
+            raise BadRequest("Expected a file ID")
         records().get(g.owner, collection, file_id)
+
+
+def change_links(workspace, tag_ids, file_ids, *, unlink=False):
+    collection = namespace(workspace, "tags")
+    results = []
+    with records().transaction():
+        validate_files(workspace, file_ids)
+        for tag_id in tag_ids:
+            tag = records().get(g.owner, collection, tag_id)
+            existing = tag.get("fileIds", [])
+            updated = (
+                [key for key in existing if key not in file_ids]
+                if unlink
+                else list(dict.fromkeys([*existing, *file_ids]))
+            )
+            validate_files(workspace, updated)
+            results.append(
+                records().update(g.owner, collection, tag_id, {"fileIds": updated})
+            )
+    return results
 
 
 @bp.post("/<workspace>/tags/<tag_id>/<operation>")
@@ -115,45 +142,23 @@ def validate_files(workspace, file_ids):
 def link(workspace, tag_id, operation):
     if operation not in ("link-files", "unlink-files"):
         raise BadRequest("Unknown tag operation")
-    collection = namespace(workspace, "tags")
-    data = payload()
-    file_ids = data.get("fileIds", [])
-    validate_files(workspace, file_ids)
-    tag = records().get(g.owner, collection, tag_id)
-    existing = tag.get("fileIds", [])
-    updated = (
-        list(dict.fromkeys([*existing, *file_ids]))
-        if operation == "link-files"
-        else [key for key in existing if key not in file_ids]
+    file_ids = payload().get("fileIds", [])
+    [tag] = change_links(
+        workspace, [tag_id], file_ids, unlink=operation == "unlink-files"
     )
-    validate_files(workspace, updated)
-    return jsonify(
-        tag=records().update(g.owner, collection, tag_id, {"fileIds": updated})
-    )
+    return jsonify(tag=tag)
 
 
 @bp.post("/<workspace>/tags/bulk-link-files")
 @authenticated
 def bulk_link(workspace):
-    collection = namespace(workspace, "tags")
     data = payload()
-    file_ids = data.get("fileIds", [])
-    validate_files(workspace, file_ids)
-    selected = [
-        records().get(g.owner, collection, key) for key in data.get("tagIds", [])
-    ]
-    for tag in selected:
-        validate_files(workspace, list(set(tag.get("fileIds", []) + file_ids)))
-    results = [
-        records().update(
-            g.owner,
-            collection,
-            tag["id"],
-            {"fileIds": list(dict.fromkeys([*tag.get("fileIds", []), *file_ids]))},
-        )
-        for tag in selected
-    ]
-    return jsonify(results=results)
+    tag_ids = data.get("tagIds", [])
+    if not isinstance(tag_ids, list) or not all(
+        isinstance(key, str) for key in tag_ids
+    ):
+        raise BadRequest("Expected a list of tag IDs")
+    return jsonify(results=change_links(workspace, tag_ids, data.get("fileIds", [])))
 
 
 @bp.post("/<workspace>/conversations/add")

@@ -1,5 +1,5 @@
 import type { FileUpload } from "../types.js";
-import { getPresentationContext } from "./presentation-context.js";
+import { appStore } from "./store.js";
 
 export interface ConversationData {
   id: string;
@@ -13,7 +13,7 @@ interface Draft {
 }
 
 function key(name: string) {
-  return getPresentationContext().createStorageKey(`diamyn-${name}`);
+  return `diamyn-${appStore.get().userWorkspaceId}-${name}`;
 }
 
 function read<T>(name: string): T | null {

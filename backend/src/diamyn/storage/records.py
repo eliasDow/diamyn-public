@@ -3,6 +3,7 @@
 import json
 import sqlite3
 from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
@@ -11,6 +12,9 @@ from uuid import uuid4
 class Records:
     def __init__(self, path: Path):
         self.path = path
+        self._transaction: ContextVar[sqlite3.Connection | None] = ContextVar(
+            "record_transaction", default=None
+        )
         path.parent.mkdir(parents=True, exist_ok=True)
         with self.connect() as db:
             db.execute(
@@ -21,7 +25,22 @@ class Records:
             )
 
     @contextmanager
+    def transaction(self):
+        """Share a write lock across related reads and writes in this request."""
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            token = self._transaction.set(db)
+            try:
+                yield
+            finally:
+                self._transaction.reset(token)
+
+    @contextmanager
     def connect(self):
+        current = self._transaction.get()
+        if current is not None:
+            yield current
+            return
         db = sqlite3.connect(self.path, timeout=10)
         try:
             with db:
@@ -66,7 +85,8 @@ class Records:
 
     def update(self, owner: str, namespace: str, record_id: str, updates: dict) -> dict:
         with self.connect() as db:
-            db.execute("BEGIN IMMEDIATE")
+            if not db.in_transaction:
+                db.execute("BEGIN IMMEDIATE")
             row = db.execute(
                 "SELECT body FROM records WHERE id=? AND owner=? AND namespace=?",
                 (record_id, owner, namespace),
