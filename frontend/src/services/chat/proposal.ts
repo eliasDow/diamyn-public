@@ -16,6 +16,7 @@ import type {
 import type { File as WorkspaceFile, Tag } from "../store.js";
 
 export function buildRequest(
+  workspaceId: string,
   instruction: string,
   selected: AttachedTag[],
   attachments: FileUpload[],
@@ -51,7 +52,12 @@ export function buildRequest(
     };
   });
 
-  return { user_text: instruction, tags, linked_files: [...linked.values()] };
+  return {
+    presentation_id: workspaceId,
+    user_text: instruction,
+    tags,
+    linked_files: [...linked.values()],
+  };
 }
 
 function grid(item: UpdatedTagContent, tagName: string): TagChatTable {

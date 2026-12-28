@@ -4,7 +4,6 @@ export const API_CONFIG = {
 } as const;
 
 export const ENDPOINTS = {
-  AUTOCOMPLETE: `${API_CONFIG.BASE_URL}/autocomplete`,
   CONVERSATIONS: `${API_CONFIG.BASE_URL}/conversations`,
   GENERATE_UPLOAD_URL: `${API_CONFIG.BASE_URL}/generate-upload-url`,
   TAG_CHAT: `${API_CONFIG.BASE_URL}/tag-chat`,

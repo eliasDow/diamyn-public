@@ -3,7 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { apiService } from "../../services/api-service.js";
 import { ConversationsApi } from "../../services/api/conversations.js";
 import {
-  TagChatApi,
+  streamProposal,
   type TagChatRequest,
 } from "../../services/api/tag-chat.js";
 import { SOURCE_EXTENSIONS } from "../../services/api/upload.js";
@@ -193,8 +193,6 @@ export class ChatInterface extends LitElement {
         <div class="messages-container">
           <diamyn-chat-messages
             .messages=${this.messages}
-            .isLoading=${this.isLoading}
-            .availableTags=${this.allTags}
           ></diamyn-chat-messages>
 
           ${this.progress
@@ -349,7 +347,12 @@ export class ChatInterface extends LitElement {
     const instruction = this.inputValue.trim();
     const tags = this.attachedTags;
     const files = this.files;
-    if (this.isLoading || !tags.length || (!instruction && !files.length))
+    if (
+      !this.userWorkspaceId ||
+      this.isLoading ||
+      !tags.length ||
+      (!instruction && !files.length)
+    )
       return;
     if (files.some((file) => file.uploading || file.error)) {
       showToast(
@@ -366,6 +369,7 @@ export class ChatInterface extends LitElement {
     this.progress = "Saving message…";
     try {
       const request = buildRequest(
+        this.userWorkspaceId,
         instruction,
         tags,
         files,
@@ -442,7 +446,7 @@ export class ChatInterface extends LitElement {
     this.retryRequest = undefined;
     this.progress = "Preparing proposal…";
     try {
-      const response = await TagChatApi.fetchTagChatWithProgress(
+      const response = await streamProposal(
         request,
         (event) => {
           if (!signal.aborted && event.message) this.progress = event.message;

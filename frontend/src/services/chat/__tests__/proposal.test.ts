@@ -40,7 +40,10 @@ describe("proposal requests", () => {
       size: 3,
       gcsUrl: "/ref/2",
     };
-    const request = buildRequest("Refresh", selected, [upload], tags, [source]);
+    const request = buildRequest("deck", "Refresh", selected, [upload], tags, [
+      source,
+    ]);
+    expect(request.presentation_id).toBe("deck");
     expect(request.tags.map((tag) => tag.fileIds)).toEqual([
       ["income", "upload-0"],
       ["upload-0"],
@@ -48,14 +51,15 @@ describe("proposal requests", () => {
     expect(request.linked_files).toHaveLength(2);
   });
   it("stops when a linked document is unavailable", () => {
-    expect(() => buildRequest("Refresh", selected, [], tags, [])).toThrow(
-      "sales",
-    );
+    expect(() =>
+      buildRequest("deck", "Refresh", selected, [], tags, []),
+    ).toThrow("sales");
   });
   it("requires uploads to finish before sending", () => {
     const file = new File(["120"], "q1.csv");
     expect(() =>
       buildRequest(
+        "deck",
         "Refresh",
         selected,
         [{ file, name: file.name, size: file.size }],

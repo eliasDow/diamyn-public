@@ -25,15 +25,6 @@ export interface ChatMessage {
   attachedTags?: AttachedTag[];
 }
 
-export interface CellData {
-  value: string;
-  citation: string | null;
-}
-
-export interface AutoCompleteResponse {
-  suggestions: CellData[][];
-}
-
 export interface TextRefinement {
   hostRevision?: string;
   shapeId: number;
@@ -46,16 +37,6 @@ export interface TextRefinement {
   reasoning: string;
 }
 
-export interface TextRefinementResponse {
-  refinements: TextRefinement[];
-  summary?: string;
-}
-
-export interface ApiResponse {
-  suggestions: CellData[][] | string;
-  error?: string;
-}
-
 export interface FileUpload {
   file: File;
   name: string;
@@ -64,17 +45,6 @@ export interface FileUpload {
   uploaded?: boolean;
   gcsUrl?: string;
   error?: string;
-}
-
-export interface TableContext {
-  data: string[][];
-  selection?: string;
-}
-
-export interface ToastOptions {
-  message: string;
-  type?: "info" | "success" | "error";
-  duration?: number;
 }
 
 export interface TagChatTableCell {

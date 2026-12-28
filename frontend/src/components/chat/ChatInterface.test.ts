@@ -83,6 +83,7 @@ beforeEach(async () => {
         saved.push(JSON.parse(String(options.body)));
         return Response.json({});
       case "/tag-chat/stream":
+        expect(JSON.parse(String(options.body)).presentation_id).toBe("deck");
         return new Response(
           events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(""),
         );
