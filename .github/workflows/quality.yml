@@ -35,3 +35,13 @@ jobs:
       - run: python tools/check_publication.py
       - run: python -m ruff check . && python -m ruff format --check . && python -m pytest
         working-directory: backend
+  addin:
+    runs-on: windows-2022
+    defaults:
+      run:
+        working-directory: addin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: microsoft/setup-msbuild@v2
+      - run: nuget restore DiamynPowerPointAddIn.sln -NonInteractive
+      - run: msbuild DiamynPowerPointAddIn.sln /p:Configuration=Release /p:SignManifests=false /verbosity:minimal
