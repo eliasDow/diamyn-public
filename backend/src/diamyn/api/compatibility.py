@@ -13,6 +13,7 @@ def normalize(
     sources: dict[str, str],
     presentation_id="legacy",
     revision=None,
+    source_mode="inline",
 ):
     shapes = []
     metadata = {}
@@ -79,6 +80,7 @@ def normalize(
     snapshot = json.dumps([shape.model_dump() for shape in shapes], sort_keys=True)
     result = ProposalRequest(
         presentation_id=presentation_id,
+        source_mode=source_mode,
         revision=revision or hashlib.sha256(snapshot.encode()).hexdigest(),
         instruction=instruction
         or "Update the selected content using the supplied sources.",

@@ -38,6 +38,7 @@ class ProposalRequest(Contract):
     presentation_id: Identifier
     revision: Identifier
     instruction: Annotated[StrictStr, Field(min_length=1, max_length=10_000)]
+    source_mode: Literal["inline", "search"] = "inline"
     shapes: Annotated[list[Shape], Field(min_length=1, max_length=50)]
     source_ids: Annotated[list[Identifier], Field(max_length=20)]
 
@@ -85,6 +86,11 @@ class AppendColumn(Target):
 Change = Annotated[
     CellChange | TextChange | AppendRow | AppendColumn, Field(discriminator="kind")
 ]
+
+
+class SourceSearch(Contract):
+    search: Annotated[StrictStr, Field(max_length=160)]
+    source_ids: Annotated[list[Identifier], Field(min_length=1, max_length=20)]
 
 
 class Candidate(Contract):

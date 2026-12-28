@@ -45,6 +45,7 @@ export interface LinkedFile {
 
 export interface TagChatRequest {
   presentation_id: string;
+  source_mode: "search" | "inline";
   user_text: string;
   tags: Tag[];
   linked_files: LinkedFile[];
@@ -105,7 +106,7 @@ export async function streamProposal(
   else options.signal?.addEventListener("abort", cancel, { once: true });
   const timer = setTimeout(
     () => controller.abort(new Error("Proposal timed out")),
-    options.timeoutMs ?? 180_000,
+    options.timeoutMs ?? 195_000,
   );
   try {
     const response = await ApiCore.authenticatedFetch(

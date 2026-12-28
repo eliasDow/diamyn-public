@@ -54,6 +54,7 @@ export function buildRequest(
 
   return {
     presentation_id: workspaceId,
+    source_mode: "search",
     user_text: instruction,
     tags,
     linked_files: [...linked.values()],

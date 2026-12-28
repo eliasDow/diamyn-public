@@ -44,6 +44,7 @@ def legacy_request():
             sources,
             data.get("presentation_id", "legacy"),
             data.get("revision"),
+            source_mode=data.get("source_mode", "inline"),
         )
     except (KeyError, TypeError, AttributeError, IndexError) as error:
         raise BadRequest("Invalid selected shape data") from error

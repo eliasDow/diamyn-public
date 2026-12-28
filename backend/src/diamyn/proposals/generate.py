@@ -1,17 +1,23 @@
-"""The complete proposal workflow: retrieve, generate, validate, persist."""
+"""Run a bounded evidence search and save only a validated proposal."""
 
 import json
 from pathlib import Path
 from threading import Event
 
+from pydantic import TypeAdapter
+
 from diamyn.jobs.events import Progress, Publish
 from diamyn.llm.client import ModelClient
 from diamyn.llm.output import parse_json_object
-from diamyn.proposals.models import Candidate, Proposal, ProposalRequest
+from diamyn.proposals.models import Candidate, Proposal, ProposalRequest, SourceSearch
 from diamyn.proposals.validation import validate
-from diamyn.sources.retrieve import retrieve
+from diamyn.sources.retrieve import MAX_EVIDENCE_CHARS, retrieve
 from diamyn.storage.documents import Documents
 from diamyn.storage.records import Records
+
+MAX_TURNS = 3
+DECISION = TypeAdapter(SourceSearch | Candidate)
+FINAL = TypeAdapter(Candidate)
 
 
 class GenerateProposal:
@@ -32,7 +38,9 @@ class GenerateProposal:
             publish(Progress(name, message))
 
         stage("loading_sources", "Loading selected source versions")
-        evidence = retrieve(self.documents, owner, request.source_ids)
+        sources = {key: self.documents.get(owner, key) for key in request.source_ids}
+        search = request.source_mode == "search"
+        evidence = {} if search else retrieve(sources.values())
         for shape in request.shapes:
             if shape.kind == "text":
                 evidence[f"shape:{shape.slide_id}:{shape.shape_id}"] = {
@@ -42,23 +50,65 @@ class GenerateProposal:
                     "location": f"slide {shape.slide_id}, shape {shape.shape_id}",
                     "text": shape.text,
                 }
-        context = json.dumps({"request": request.model_dump(), "evidence": evidence})
-        if len(context) > 220_000:
-            raise ValueError(
-                "Request exceeds model context budget; select fewer shapes or sources"
+
+        context = {
+            "request": request.model_dump(),
+            "sources": {key: doc.name for key, doc in sources.items()},
+            "evidence": evidence,
+            "searches": [],
+        }
+        turns = MAX_TURNS if search else 1
+        for turn in range(1, turns + 1):
+            last = turn == turns
+            contract = DECISION if sources and not last else FINAL
+            context["turns_remaining"] = turns - turn
+            serialized = json.dumps(context)
+            if len(serialized) > 220_000:
+                raise ValueError(
+                    "Request exceeds model context budget. Select fewer shapes or sources."
+                )
+            stage("generating", f"Reviewing evidence (step {turn} of {turns})")
+            output = self.model.generate(
+                instruction=self.instructions,
+                context=serialized,
+                schema=contract.json_schema(),
             )
-        stage("generating", "Preparing proposed edits")
-        output = self.model.generate(
-            instruction=self.instructions,
-            context=context,
-            schema=Candidate.model_json_schema(),
-        )
-        stage("validating", "Checking targets, source references, and values")
-        try:
-            candidate = Candidate.model_validate(parse_json_object(output))
-        except ValueError as error:
-            raise ValueError("Model returned an invalid proposal") from error
-        proposal = validate(request, candidate, evidence)
+            try:
+                decision = contract.validate_python(parse_json_object(output))
+            except ValueError as error:
+                raise ValueError("Model returned an invalid proposal") from error
+
+            if isinstance(decision, SourceSearch):
+                keys = set(decision.source_ids)
+                if not keys <= sources.keys():
+                    raise ValueError("Search requested an unselected source")
+                stage("loading_sources", "Searching selected documents")
+                matches = retrieve(
+                    (doc for key, doc in sources.items() if key in keys),
+                    decision.search.strip(),
+                )
+                evidence.update(matches)
+                if len(json.dumps(evidence)) > MAX_EVIDENCE_CHARS:
+                    raise ValueError("Combined searches exceed the evidence budget")
+                context["searches"].append(
+                    {**decision.model_dump(), "matches": len(matches)}
+                )
+                continue
+
+            stage("validating", "Checking targets, source references, and values")
+            try:
+                proposal = validate(request, decision, evidence)
+                break
+            except ValueError as error:
+                if last:
+                    raise
+                # A rejected draft is feedback only. Recheck its replacement from scratch.
+                context["rejected"] = {
+                    "draft": decision.model_dump(),
+                    "reason": str(error),
+                }
+                stage("validating", "Requesting a correction to the rejected draft")
+
         if cancelled is not None and cancelled.is_set():
             raise InterruptedError("Proposal cancelled")
         self.records.create(

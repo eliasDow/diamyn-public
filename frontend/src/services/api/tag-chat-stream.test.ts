@@ -18,6 +18,7 @@ function response(events: unknown[]) {
 }
 const request = {
   presentation_id: "deck",
+  source_mode: "search" as const,
   user_text: "Update revenue",
   tags: [],
   linked_files: [],
