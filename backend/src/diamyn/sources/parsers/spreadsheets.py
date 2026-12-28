@@ -4,8 +4,6 @@ import csv
 import io
 import zipfile
 
-from openpyxl import load_workbook
-
 from diamyn.sources.models import Passage
 
 
@@ -26,6 +24,8 @@ def parse(content: bytes, extension: str) -> list[Passage]:
             for column, value in enumerate(row, 1):
                 add(f"Sheet1!R{row_index}C{column}", value)
     else:
+        from openpyxl import load_workbook
+
         with zipfile.ZipFile(io.BytesIO(content)) as archive:
             if sum(item.file_size for item in archive.infolist()) > 50_000_000:
                 raise ValueError("Expanded workbook exceeds 50 MB")

@@ -19,6 +19,16 @@ jobs:
       - run: npm run format:check
       - run: npm run test:run
       - run: npm run build
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: npm run build:demo
+      - run: npx playwright install --only-shell chromium
+      - run: npm run check:demo
+      - uses: actions/upload-pages-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          path: frontend/dist/demo
   backend:
     runs-on: ubuntu-latest
     steps:
@@ -57,3 +67,17 @@ jobs:
             -Provider 'Microsoft Enhanced RSA and AES Cryptographic Provider'
           & $msbuild DiamynPowerPointAddIn.sln /p:Configuration=Release /p:SignManifests=true `
             "/p:ManifestCertificateThumbprint=$($cert.Thumbprint)" /verbosity:minimal
+  publish:
+    if: github.repository == 'eliasDow/diamyn-public' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [frontend, backend, addin]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency: github-pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

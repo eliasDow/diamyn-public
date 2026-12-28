@@ -28,18 +28,19 @@ def read_table():
         }
 
 
-def updated_deck(edit: dict) -> bytes:
-    """Replace one existing run. Leave the table, its styles and other parts intact."""
+def updated_deck(*edits: dict) -> bytes:
+    """Change only the text runs in the reviewed cells."""
     result = io.BytesIO()
     with ZipFile(DECK) as source, ZipFile(result, "w") as target:
         slide = ET.fromstring(source.read(SLIDE))
         [table] = slide.findall(".//{*}tbl")
-        row = table.findall("{*}tr")[edit["row"]]
-        cell = row.findall("{*}tc")[edit["column"]]
-        [run] = cell.findall(".//{*}t")
-        if run.text != edit["old_value"]:
-            raise ValueError("The example cell no longer matches the proposal")
-        run.text = edit["new_value"]
+        for edit in edits:
+            row = table.findall("{*}tr")[edit["row"]]
+            cell = row.findall("{*}tc")[edit["column"]]
+            [run] = cell.findall(".//{*}t")
+            if run.text != edit["old_value"]:
+                raise ValueError("The example cell no longer matches the proposal")
+            run.text = edit["new_value"]
         for part in source.infolist():
             data = (
                 ET.tostring(slide, encoding="utf-8", xml_declaration=True)

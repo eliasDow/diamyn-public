@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:demo": "vite build --mode demo && python3 ../tools/build_demo.py",
+    "demo": "npm run build:demo && vite preview --mode demo --host 127.0.0.1 --port 4173 --strictPort",
     "build:dev": "tsc --noEmit && vite build --mode development",
     "preview": "vite preview",
     "test": "vitest",
@@ -12,8 +14,9 @@
     "test:coverage": "vitest --coverage",
     "typecheck": "tsc --noEmit",
     "test:run": "vitest run",
-    "format": "prettier --write src *.ts *.json index.html",
-    "format:check": "prettier --check src *.ts *.json index.html"
+    "format": "prettier --write src *.ts *.mjs *.json index.html",
+    "format:check": "prettier --check src *.ts *.mjs *.json index.html",
+    "check:demo": "node check-demo.mjs"
   },
   "license": "ISC",
   "devDependencies": {
@@ -21,7 +24,9 @@
     "@vitest/coverage-v8": "5.1.2",
     "@vitest/ui": "5.1.2",
     "jsdom": "29.1.1",
+    "playwright": "1.58.2",
     "prettier": "3.6.2",
+    "pyodide": "0.29.3",
     "typescript": "^5.8.3",
     "vite": "6.4.6",
     "vitest": "5.1.2"

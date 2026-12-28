@@ -1,8 +1,8 @@
 import { defineConfig } from "vite";
 
-export default defineConfig(({ mode, command }) => ({
-  publicDir: command === "serve" ? process.env.DIAMYN_DEMO_DIR : undefined,
-  base: mode === "production" ? "/ppt/" : "/",
+export default defineConfig(({ mode }) => ({
+  publicDir: false,
+  base: mode === "demo" ? "./" : mode === "production" ? "/ppt/" : "/",
   server: { port: 3000, strictPort: true },
-  build: { outDir: mode === "production" ? "dist/ppt" : "dist" },
+  build: { outDir: mode === "demo" ? "dist/demo" : "dist/ppt" },
 }));
