@@ -532,6 +532,20 @@ def test_delete_file_unlinks_every_tag_but_preserves_other_files_and_sources(cli
     assert client.post(base + "/tags", json={"fileIds": [first]}).status_code == 404
 
 
+def test_unlink_preserves_file_and_other_tag_links(client):
+    workspace = client.post(
+        "/userWorkspaces/fetch-or-create", json={"fileHash": "deck"}
+    ).json
+    base = "/userWorkspaces/" + workspace["id"]
+    file = client.post(base + "/files", json={"source_id": upload(client)["id"]}).json
+    links = {"fileIds": [file["id"]]}
+    target, other = [client.post(base + "/tags", json=links).json for _ in range(2)]
+    url = f"{base}/tags/{target['id']}/unlink-files"
+    assert client.post(url, json=links).json["tag"]["fileIds"] == []
+    assert client.get(base + "/files").json == [file]
+    assert client.get(base + "/tags").json[1] == other
+
+
 def test_linking_several_tags_rolls_back_if_a_tag_is_missing(client):
     workspace = client.post(
         "/userWorkspaces/fetch-or-create", json={"fileHash": "deck"}

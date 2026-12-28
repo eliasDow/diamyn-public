@@ -25,17 +25,10 @@ export class ConversationDropdown extends LitElement {
   connectedCallback() {
     super.connectedCallback();
 
-    // Subscribe to conversations from global store
     this.unsubscribe = appStore.subscribe((state) => {
       this.conversations = state.conversations;
-      if (
-        state.currentConversationId !== this.currentConversationId ||
-        state.currentConversationTitle !== this.currentTitle
-      ) {
-        this.currentConversationId = state.currentConversationId;
-        this.currentTitle = state.currentConversationTitle;
-        this.requestUpdate();
-      }
+      this.currentConversationId = state.currentConversationId;
+      this.currentTitle = state.currentConversationTitle;
     });
   }
 
@@ -181,30 +174,26 @@ export class ConversationDropdown extends LitElement {
   private _selectConversation(conversation: Conversation) {
     this.isOpen = false;
 
-    // Update global state
     setCurrentConversation(conversation.id, conversation.title);
 
-    // Dispatch custom event for parent to handle
-    const event = new CustomEvent("conversation-selected", {
-      detail: { conversation },
-      bubbles: true,
-    });
-
-    this.dispatchEvent(event);
+    this.dispatchEvent(
+      new CustomEvent("conversation-selected", {
+        detail: { conversation },
+        bubbles: true,
+      }),
+    );
   }
 
   private _startNewConversation() {
     this.isOpen = false;
 
-    // Update global state
     setCurrentConversation(null, "New Conversation");
 
-    // Dispatch custom event for parent to handle
-    const event = new CustomEvent("new-conversation", {
-      bubbles: true,
-    });
-
-    this.dispatchEvent(event);
+    this.dispatchEvent(
+      new CustomEvent("new-conversation", {
+        bubbles: true,
+      }),
+    );
   }
 
   private _formatDate(dateString: string): string {

@@ -1,4 +1,3 @@
-// files.ts - File-related API calls
 import type { File as WorkspaceFile } from "../store.js";
 import { ENDPOINTS } from "../../constants";
 import { ApiCore } from "./core.js";

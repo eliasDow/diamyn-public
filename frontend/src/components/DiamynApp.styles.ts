@@ -34,14 +34,14 @@ export const styles = css`
     width: 100%;
     max-width: 1200px;
     margin: 0 auto;
-    min-width: 0; /* Allow flex items to shrink */
+    min-width: 0;
   }
 
   .header-left {
     display: flex;
     align-items: center;
     gap: var(--spacing-6);
-    min-width: 0; /* Allow flex items to shrink */
+    min-width: 0;
     flex: 1;
   }
 
@@ -107,21 +107,20 @@ export const styles = css`
     display: flex;
     align-items: center;
     gap: var(--spacing-3);
-    flex-shrink: 0; /* Prevent actions from shrinking */
+    flex-shrink: 0;
   }
 
   .conversations-dropdown {
     min-width: 200px;
   }
 
-  /* Responsive design for narrow widths */
   @media (max-width: 500px) {
     .header-left {
       gap: var(--spacing-2);
     }
 
     .header-logo span {
-      display: none; /* Hide "Diamyn" text on narrow screens */
+      display: none;
     }
 
     .nav-tab {
@@ -166,7 +165,7 @@ export const styles = css`
     box-sizing: border-box;
     overflow-x: hidden;
     position: relative;
-    isolation: isolate; /* Create new stacking context for better scroll isolation */
+    isolation: isolate;
   }
 
   .tab-content {
@@ -182,16 +181,16 @@ export const styles = css`
       visibility 0.3s ease;
     padding: 0 var(--spacing-md, 12px);
     box-sizing: border-box;
-    overflow: hidden; /* Prevent scroll interference */
-    contain: layout style; /* Better containment */
+    overflow: hidden;
+    contain: layout style;
   }
 
   .tab-content.active {
     opacity: 1;
     visibility: visible;
     position: relative;
-    overflow: visible; /* Allow scrolling in active tab */
-    contain: none; /* Remove containment when active to allow scrolling */
+    overflow: visible;
+    contain: none;
   }
 
   .status {

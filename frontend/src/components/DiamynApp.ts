@@ -191,10 +191,7 @@ export class DiamynApp extends LitElement {
               ? "active"
               : ""}"
           >
-            <diamyn-content-manager
-              @show-toast=${(e: CustomEvent) =>
-                showToast(e.detail.message, e.detail.type)}
-            ></diamyn-content-manager>
+            <diamyn-content-manager></diamyn-content-manager>
           </div>`;
     }
   }

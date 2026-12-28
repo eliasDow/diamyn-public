@@ -1,7 +1,4 @@
 export interface DragDropCallbacks {
-  onDragEnter?: (e: DragEvent) => void;
-  onDragOver?: (e: DragEvent) => void;
-  onDragLeave?: (e: DragEvent) => void;
   onDrop?: (files: FileList) => void;
   onDragStateChange?: (isDragging: boolean) => void;
 }
@@ -23,14 +20,12 @@ export class DragDropService {
     e.preventDefault();
     e.stopPropagation();
 
-    // Only handle file drags
-    if (e.dataTransfer && e.dataTransfer.types.includes("Files")) {
+    if (e.dataTransfer?.types.includes("Files")) {
       this.dragCounter++;
       if (this.dragTimeout) {
         clearTimeout(this.dragTimeout);
       }
       this.callbacks.onDragStateChange?.(true);
-      this.callbacks.onDragEnter?.(e);
     }
   };
 
@@ -38,14 +33,8 @@ export class DragDropService {
     e.preventDefault();
     e.stopPropagation();
 
-    // Only handle file drags
-    if (
-      e.dataTransfer &&
-      e.dataTransfer.types &&
-      e.dataTransfer.types.includes("Files")
-    ) {
+    if (e.dataTransfer?.types.includes("Files")) {
       e.dataTransfer.dropEffect = "copy";
-      this.callbacks.onDragOver?.(e);
     }
   };
 
@@ -55,16 +44,13 @@ export class DragDropService {
 
     this.dragCounter--;
 
-    // Use counter to prevent premature hiding
+    // Entering a child element also fires dragleave on its parent.
     if (this.dragCounter <= 0) {
       this.dragCounter = 0;
-      // Small delay to prevent flashing
       this.dragTimeout = window.setTimeout(() => {
         this.callbacks.onDragStateChange?.(false);
       }, 50);
     }
-
-    this.callbacks.onDragLeave?.(e);
   };
 
   private handleDrop = (e: DragEvent): void => {

@@ -1,484 +1,234 @@
-import { LitElement, html } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { LitElement, html, nothing } from "lit";
+import { customElement, property, query, state } from "lit/decorators.js";
 import { apiService } from "../../services/api-service.js";
-import { appStore, setSelectedFiles } from "../../services/store.js";
+import { SOURCE_EXTENSIONS } from "../../services/api/upload.js";
+import {
+  appStore,
+  setSelectedFiles,
+  type File as WorkspaceFile,
+} from "../../services/store.js";
 import { formatFileSize, fileTypeLabel } from "../../utils/file-utils.js";
+import { showToast } from "../ui/Toast.js";
 import { styles } from "./FileList.styles.js";
 
-import type { File as FileItem } from "../../services/store.js";
-import { SOURCE_EXTENSIONS } from "../../services/api/upload.js";
 @customElement("diamyn-file-list")
 export class FileList extends LitElement {
-  @property({ type: Array }) files: FileItem[] = [];
-  @property({ type: Array }) selectedFiles: string[] = [];
-  @property({ type: Boolean }) loading = false;
-  @property({ type: String }) search = "";
-  @property({ type: String }) userWorkspaceId = "";
-  @property({ type: Boolean }) dragging = false;
-  @state() private menuOpenId: string | null = null;
-  @state() private deletingFileId: string | null = null;
-
-  // Store subscription
-  private unsubscribe?: () => void;
-
-  connectedCallback() {
-    super.connectedCallback();
-    this.unsubscribe = appStore.subscribe((state) => {
-      this.files = state.files;
-      this.selectedFiles = state.selectedFiles;
-      this.userWorkspaceId = state.userWorkspaceId || "";
-      this.loading = state.isLoading;
-      this.requestUpdate();
-    });
-
-    // Add click outside handler to close dropdown
-    document.addEventListener("click", this._handleClickOutside);
-  }
-
-  disconnectedCallback() {
-    super.disconnectedCallback();
-    if (this.unsubscribe) {
-      this.unsubscribe();
-    }
-
-    // Remove click outside handler
-    document.removeEventListener("click", this._handleClickOutside);
-  }
-
   static styles = styles;
 
-  render() {
-    const filteredFiles = this.files;
+  @property({ attribute: false }) files: WorkspaceFile[] = [];
+  @property({ attribute: false }) selectedFiles: string[] = [];
+  @property() userWorkspaceId = "";
+  @query("#upload") private uploadInput!: HTMLInputElement;
+  @query("#replace") private replaceInput!: HTMLInputElement;
+  @state() private pendingDelete?: string[];
+  @state() private busy = false;
+  private replacingId?: string;
 
+  render() {
+    const count = this.selectedFiles.length;
     return html`
-      ${this.selectedFiles.length > 0
+      <div class="actions">
+        <button ?disabled=${this.busy} @click=${() => this.uploadInput.click()}>
+          Upload file
+        </button>
+        ${count
+          ? html`
+              <label>
+                <input
+                  type="checkbox"
+                  .checked=${count === this.files.length}
+                  @change=${() =>
+                    this.select(
+                      count === this.files.length
+                        ? []
+                        : this.files.map((file) => file.id),
+                    )}
+                />
+                Select all
+              </label>
+              <button
+                ?disabled=${this.busy}
+                @click=${() => (this.pendingDelete = this.selectedFiles)}
+              >
+                Delete selected (${count})
+              </button>
+            `
+          : nothing}
+      </div>
+      ${this.pendingDelete
         ? html`
-            <div class="bulk-bar">
-              <input
-                type="checkbox"
-                class="select-all"
-                .checked=${this.selectedFiles.length === this.files.length}
-                @change=${this._toggleSelectAll}
-              />
-              <span>${this.selectedFiles.length} selected</span>
-              <button @click=${this._bulkDelete}>Delete</button>
+            <div class="confirm" role="alert">
+              <span
+                >Delete
+                ${this.pendingDelete.length === 1
+                  ? this.files.find(
+                      (file) => file.id === this.pendingDelete?.[0],
+                    )?.name
+                  : `${this.pendingDelete.length} files`}
+                and remove their tag links?</span
+              >
+              <button @click=${() => (this.pendingDelete = undefined)}>
+                Cancel
+              </button>
+              <button @click=${this.deleteFiles}>Confirm delete</button>
             </div>
           `
-        : ""}
-      <ul class="file-list">
-        ${filteredFiles.map(
-          (file) => html`
-            <li
-              class="file-item ${this.selectedFiles.includes(file.id)
-                ? "selected"
-                : ""} ${this.dragging ? "dragging" : ""}"
-              @click=${(e: Event) => this._handleFileClick(e, file.id)}
-              draggable="true"
-              @dragstart=${(e: DragEvent) => this._onDragStart(e, file)}
-              @dragend=${this._onDragEnd}
-            >
-              <button
-                class="file-delete-btn ${this.deletingFileId === file.id
-                  ? "confirming"
-                  : ""}"
-                @click=${(e: Event) => this._handleDeleteFile(e, file.id)}
-                title=${this.deletingFileId === file.id
-                  ? "Click again to confirm delete"
-                  : "Delete file"}
-              >
-                ${this.deletingFileId === file.id ? "!" : "×"}
-              </button>
-              <div class="file-header">
-                <span class="file-icon">${fileTypeLabel(file.name)}</span>
-                <div class="file-info">
-                  <div class="file-name" title="${file.name}">${file.name}</div>
-                </div>
-                <div class="file-actions">
-                  <button
-                    class="file-menu-btn ${this.menuOpenId === file.id
-                      ? "active"
-                      : ""}"
-                    @click=${(e: Event) => this._toggleMenu(e, file.id)}
-                    @mousedown=${() => {}}
-                    title="File actions"
-                  >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                      <circle
-                        cx="12"
-                        cy="12"
-                        r="1"
-                        stroke="currentColor"
-                        stroke-width="2"
-                      />
-                      <circle
-                        cx="12"
-                        cy="5"
-                        r="1"
-                        stroke="currentColor"
-                        stroke-width="2"
-                      />
-                      <circle
-                        cx="12"
-                        cy="19"
-                        r="1"
-                        stroke="currentColor"
-                        stroke-width="2"
-                      />
-                    </svg>
-                  </button>
-                </div>
-              </div>
-              ${this.menuOpenId === file.id
-                ? html`
-                    <div class="file-menu-dropdown">
-                      <button
-                        @click=${(e: Event) =>
-                          this._handleReplaceClick(e, file.id)}
-                      >
-                        <svg
-                          width="16"
-                          height="16"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          style="flex-shrink: 0;"
-                        >
-                          <path
-                            d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"
-                            stroke="currentColor"
-                            stroke-width="2"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                          />
-                          <path
-                            d="M21 3v5h-5"
-                            stroke="currentColor"
-                            stroke-width="2"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                          />
-                          <path
-                            d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"
-                            stroke="currentColor"
-                            stroke-width="2"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                          />
-                          <path
-                            d="M3 21v-5h5"
-                            stroke="currentColor"
-                            stroke-width="2"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                          />
-                        </svg>
-                        Replace
-                      </button>
-                      <button
-                        @click=${(e: Event) =>
-                          this._handleDeleteClick(e, file.id)}
-                      >
-                        <svg
-                          width="16"
-                          height="16"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          style="flex-shrink: 0;"
-                        >
-                          <path
-                            d="M3 6h18"
-                            stroke="currentColor"
-                            stroke-width="2"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                          />
-                          <path
-                            d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"
-                            stroke="currentColor"
-                            stroke-width="2"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                          />
-                          <path
-                            d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"
-                            stroke="currentColor"
-                            stroke-width="2"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                          />
-                        </svg>
-                        Delete
-                      </button>
-                    </div>
-                  `
-                : ""}
-              <div class="file-meta">
-                ${formatFileSize(file.size)}${file.replaced
-                  ? " (replaced)"
-                  : ""}
-              </div>
-            </li>
-          `,
-        )}
+        : nothing}
+      <ul>
+        ${this.files.map((file) => this.renderFile(file))}
       </ul>
-      <div class="upload-link" @click=${this._triggerUpload}>+ Upload File</div>
       <input
         type="file"
+        hidden
+        multiple
         accept=${SOURCE_EXTENSIONS}
-        id="file-upload-input"
-        style="display:none"
-        @change=${this._handleFileInput}
+        id="upload"
+        @change=${this.upload}
       />
       <input
         type="file"
+        hidden
         accept=${SOURCE_EXTENSIONS}
-        id="replace-file-input"
-        style="display:none"
-        @change=${this._handleReplaceFileInput}
+        id="replace"
+        @change=${this.replace}
       />
     `;
   }
 
-  _handleFileClick = (e: Event, fileId: string) => {
-    // Don't select if clicking delete button, menu button, or dropdown
-    const target = e.target as HTMLElement;
-    if (
-      target.closest(".file-delete-btn") ||
-      target.closest(".file-menu-btn") ||
-      target.closest(".file-menu-dropdown")
-    ) {
-      return;
-    }
-    this._toggleSelect(fileId);
-  };
-
-  _toggleSelect(fileId: string) {
-    const idx = this.selectedFiles.indexOf(fileId);
-    if (idx === -1) {
-      setSelectedFiles([...this.selectedFiles, fileId]);
-    } else {
-      setSelectedFiles(this.selectedFiles.filter((id) => id !== fileId));
-    }
+  private renderFile(file: WorkspaceFile) {
+    const selected = this.selectedFiles.includes(file.id);
+    return html`
+      <li
+        class=${selected ? "selected" : ""}
+        draggable="true"
+        @dragstart=${(event: DragEvent) => this.startDrag(event, file.id)}
+      >
+        <label>
+          <input
+            type="checkbox"
+            .checked=${selected}
+            @change=${() =>
+              this.select(
+                selected
+                  ? this.selectedFiles.filter((id) => id !== file.id)
+                  : [...this.selectedFiles, file.id],
+              )}
+          />
+          <span class="name" title=${file.name}>${file.name}</span>
+        </label>
+        <div class="actions">
+          <span
+            >${fileTypeLabel(file.name)} ·
+            ${formatFileSize(file.size)}${file.replaced
+              ? " (replaced)"
+              : ""}</span
+          >
+          <button
+            ?disabled=${this.busy}
+            @click=${() => {
+              this.replacingId = file.id;
+              this.replaceInput.click();
+            }}
+          >
+            Replace
+          </button>
+          <button
+            ?disabled=${this.busy}
+            @click=${() => (this.pendingDelete = [file.id])}
+          >
+            Delete
+          </button>
+        </div>
+      </li>
+    `;
   }
 
-  _toggleSelectAll() {
-    if (this.selectedFiles.length === this.files.length) {
-      setSelectedFiles([]);
-    } else {
-      setSelectedFiles(this.files.map((f) => f.id));
-    }
+  private select(ids: string[]) {
+    this.pendingDelete = undefined;
+    setSelectedFiles(ids);
   }
 
-  async _bulkDelete() {
+  private startDrag(event: DragEvent, id: string) {
+    if (!event.dataTransfer) return;
+    const ids = this.selectedFiles.includes(id) ? this.selectedFiles : [id];
+    event.dataTransfer.setData("application/x-file-ids", ids.join(","));
+    event.dataTransfer.effectAllowed = "link";
+  }
+
+  private async deleteFiles() {
+    const ids = this.pendingDelete;
+    if (!ids || this.busy) return;
+    this.pendingDelete = undefined;
+    this.busy = true;
     try {
-      await apiService.deleteMultipleFiles(
-        this.userWorkspaceId,
-        this.selectedFiles,
-      );
-      setSelectedFiles([]);
-      this._showToast("Files deleted successfully", "success");
-    } catch (error) {
-      console.error("Failed to delete files:", error);
-      this._showToast("Failed to delete files. Please try again.", "error");
+      await apiService.deleteMultipleFiles(this.userWorkspaceId, ids);
+      showToast(ids.length === 1 ? "File deleted" : "Files deleted", "success");
+    } catch {
+      showToast("Could not delete all selected files.", "error");
+    } finally {
+      this.busy = false;
     }
   }
 
-  _triggerUpload() {
-    const input = this.shadowRoot?.getElementById(
-      "file-upload-input",
-    ) as HTMLInputElement;
-    if (input) input.click();
-  }
-
-  async _handleFileInput(event: Event) {
-    const input = event.target as HTMLInputElement;
-    const files = Array.from(input.files ?? []);
-    input.value = "";
-    if (!this.userWorkspaceId || !files.length) return;
+  private async upload() {
+    const files = Array.from(this.uploadInput.files ?? []);
+    this.uploadInput.value = "";
+    const workspace = this.userWorkspaceId;
+    if (!workspace || !files.length) return;
+    this.busy = true;
+    this.pendingDelete = undefined;
     let uploaded = 0;
-    for (const file of files) {
-      try {
-        await apiService.uploadFile(this.userWorkspaceId, file);
-        uploaded++;
-      } catch (error) {
-        this._showToast(
-          error instanceof Error ? error.message : "Upload failed",
-          "error",
+    try {
+      for (const file of files) {
+        if (!this.isConnected || this.userWorkspaceId !== workspace) return;
+        try {
+          await apiService.uploadFile(workspace, file);
+          uploaded++;
+        } catch (error) {
+          showToast(
+            error instanceof Error ? error.message : "Upload failed",
+            "error",
+          );
+        }
+      }
+      if (uploaded === files.length) {
+        showToast(
+          uploaded === 1 ? "File uploaded" : `${uploaded} files uploaded`,
+          "success",
         );
       }
+    } finally {
+      this.busy = false;
     }
-    if (uploaded === files.length) {
-      this._showToast(
-        uploaded === 1 ? "File uploaded" : `${uploaded} files uploaded`,
+  }
+
+  private async replace() {
+    const file = this.replaceInput.files?.[0];
+    const id = this.replacingId;
+    this.replaceInput.value = "";
+    this.replacingId = undefined;
+    if (!id || !file || !this.userWorkspaceId) return;
+    this.pendingDelete = undefined;
+    this.busy = true;
+    try {
+      await apiService.replaceFile(this.userWorkspaceId, id, file);
+      const names = appStore
+        .get()
+        .tags.filter((tag) => tag.fileIds?.includes(id))
+        .map((tag) => tag.name);
+      showToast(
+        names.length
+          ? `Replaced file linked to ${names.join(", ")}`
+          : "File replaced",
         "success",
       );
+    } catch (error) {
+      showToast(
+        error instanceof Error ? error.message : "Could not replace file.",
+        "error",
+      );
+    } finally {
+      this.busy = false;
     }
   }
-
-  _toggleMenu(e: Event, fileId: string) {
-    e.stopPropagation();
-    e.preventDefault();
-
-    if (this.menuOpenId === fileId) {
-      // Close the dropdown if it's already open for this file
-      this.menuOpenId = null;
-    } else {
-      // Open the dropdown for this file (closes any other open dropdowns)
-      this.menuOpenId = fileId;
-    }
-
-    // Force update to ensure the UI reflects the state change
-    this.requestUpdate();
-  }
-
-  _handleReplaceClick(e: Event, fileId: string) {
-    e.stopPropagation();
-
-    // Close the dropdown
-    this.menuOpenId = null;
-
-    const input = this.shadowRoot?.getElementById(
-      "replace-file-input",
-    ) as HTMLInputElement;
-    if (input) {
-      // Store the file ID to replace
-      input.dataset.replaceFileId = fileId;
-      input.click();
-    }
-  }
-
-  _handleDeleteClick(e: Event, fileId: string) {
-    e.stopPropagation();
-
-    // Close the dropdown
-    this.menuOpenId = null;
-
-    // Delete the file
-    this._deleteFile(fileId);
-  }
-
-  async _handleReplaceFileInput(e: Event) {
-    const input = e.target as HTMLInputElement;
-    if (input.files && input.files.length && this.userWorkspaceId) {
-      const file = input.files[0];
-      const replaceFileId = input.dataset.replaceFileId;
-
-      if (!replaceFileId) {
-        this._showToast("No file selected for replacement", "error");
-        input.value = "";
-        return;
-      }
-
-      try {
-        this._showToast("Replacing file...", "info");
-
-        await apiService.replaceFile(this.userWorkspaceId, replaceFileId, file);
-
-        // Find all tags that were linked to this file to show user what was affected
-        const linkedTags = this._findTagsLinkedToFile(replaceFileId);
-
-        if (linkedTags.length > 0) {
-          // Show user which tags were affected, but don't modify them
-          const tagNames = linkedTags
-            .map((tag) => tag.name || "Untitled Tag")
-            .join(", ");
-          this._showToast(
-            `File replaced successfully. ${linkedTags.length} linked tag(s) may be affected: ${tagNames}`,
-            "success",
-          );
-        } else {
-          this._showToast("File replaced successfully", "success");
-        }
-      } catch (err) {
-        console.error("Failed to replace file:", err);
-        this._showToast("Failed to replace file. Please try again.", "error");
-      }
-
-      input.value = "";
-      input.dataset.replaceFileId = "";
-    }
-  }
-
-  private _findTagsLinkedToFile(fileId: string) {
-    const store = appStore.get();
-    return store.tags.filter(
-      (tag) => tag.fileIds && tag.fileIds.includes(fileId),
-    );
-  }
-
-  private async _deleteFile(fileId: string) {
-    try {
-      await apiService.deleteFile(this.userWorkspaceId, fileId);
-      this._showToast("File deleted successfully", "success");
-    } catch (err) {
-      console.error("Failed to delete file:", err);
-      this._showToast("Failed to delete file. Please try again.", "error");
-    }
-  }
-
-  _showToast(message: string, type: string) {
-    this.dispatchEvent(
-      new CustomEvent("show-toast", {
-        detail: { message, type },
-        bubbles: true,
-        composed: true,
-      }),
-    );
-  }
-
-  private _onDragStart(e: DragEvent, file: FileItem) {
-    this.dragging = true;
-    if (e.dataTransfer) {
-      let fileIds: string[];
-      if (
-        this.selectedFiles.length > 1 &&
-        this.selectedFiles.includes(file.id)
-      ) {
-        fileIds = this.selectedFiles;
-      } else {
-        fileIds = [file.id];
-      }
-      e.dataTransfer.setData("application/x-file-ids", fileIds.join(","));
-      e.dataTransfer.effectAllowed = "move";
-    }
-  }
-
-  _handleDeleteFile = async (e: Event, fileId: string) => {
-    e.stopPropagation();
-
-    // First click: show confirmation
-    if (this.deletingFileId !== fileId) {
-      this.deletingFileId = fileId;
-      // Reset confirmation after 3 seconds
-      setTimeout(() => {
-        if (this.deletingFileId === fileId) {
-          this.deletingFileId = null;
-        }
-      }, 3000);
-      return;
-    }
-
-    this.deletingFileId = null;
-    await this._deleteFile(fileId);
-  };
-
-  private _onDragEnd = () => {
-    this.dragging = false;
-  };
-
-  private _handleClickOutside = (e: MouseEvent) => {
-    // Check if click is outside the dropdown and not on the menu button
-    const target = e.target as Node;
-    const dropdown = this.shadowRoot?.querySelector(".file-menu-dropdown");
-    const menuButton = this.shadowRoot?.querySelector(".file-menu-btn");
-
-    // Only close if we have an open dropdown and click is outside both dropdown and menu button
-    if (
-      this.menuOpenId &&
-      dropdown &&
-      !dropdown.contains(target) &&
-      !menuButton?.contains(target)
-    ) {
-      this.menuOpenId = null;
-    }
-  };
 }

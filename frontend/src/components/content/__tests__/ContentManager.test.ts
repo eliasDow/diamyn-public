@@ -2,17 +2,18 @@ import { html } from "lit";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fixture } from "../../../test/fixture.js";
 import { apiService } from "../../../services/api-service.js";
+import { showToast } from "../../ui/Toast.js";
 import { powerPoint } from "../../../services/powerpoint.js";
 import type { ContentManager } from "../ContentManager.js";
 import "../ContentManager.js";
 
 const store = vi.hoisted(() => ({
   state: {
-    tags: [] as Array<{ id: string; name: string }>,
-    files: [],
+    tags: [] as Array<{ id: string; name: string; fileIds?: string[] }>,
+    files: [] as Array<{ id: string; name: string; size: number }>,
     userWorkspaceId: "workspace",
     selectedTab: "content",
-    selectedFiles: [],
+    selectedFiles: [] as string[],
     isLoading: false,
   },
   unsubscribe: vi.fn(),
@@ -23,6 +24,9 @@ vi.mock("../../../services/api-service.js", () => ({
     loadContentData: vi.fn(),
     createTag: vi.fn(),
     linkFilesToTag: vi.fn(),
+    unlinkFilesFromTag: vi.fn(),
+    deleteMultipleFiles: vi.fn(),
+    updateTag: vi.fn(),
   },
 }));
 vi.mock("../../../services/store.js", () => ({
@@ -38,6 +42,7 @@ vi.mock("../../../services/store.js", () => ({
     },
   },
 }));
+vi.mock("../../ui/Toast.js", () => ({ showToast: vi.fn() }));
 vi.mock("../../../services/powerpoint.js", () => ({
   powerPoint: { available: () => true, selection: vi.fn() },
 }));
@@ -54,6 +59,8 @@ async function settle() {
 beforeEach(() => {
   vi.clearAllMocks();
   store.state.tags = [];
+  store.state.files = [];
+  store.state.selectedFiles = [];
   store.state.userWorkspaceId = "workspace";
 });
 
@@ -61,8 +68,11 @@ describe("Content manager", () => {
   it("loads the active workspace and displays its content counts", async () => {
     const element = await mount();
     expect(apiService.loadContentData).toHaveBeenCalledWith("workspace");
-    expect(element.shadowRoot?.textContent).toContain("0 tags");
-    expect(element.shadowRoot?.textContent).toContain("0 files");
+    const counts = element.shadowRoot!.querySelectorAll(".section-title");
+    expect([...counts].map((item) => item.textContent?.trim())).toEqual([
+      "Tags (0)",
+      "Files (0)",
+    ]);
   });
 
   it("creates a tag from the selected PowerPoint content", async () => {
@@ -101,17 +111,14 @@ describe("Content manager", () => {
       slideMetadata: { slideId: 20, slideIndex: 3, title: "Results" },
     });
     const element = await mount();
-    const toast = vi.fn();
-    element.addEventListener("show-toast", toast);
     element.shadowRoot
       ?.querySelector<HTMLButtonElement>(".create-tag-btn")
       ?.click();
     await settle();
     expect(apiService.createTag).not.toHaveBeenCalled();
-    expect(toast).toHaveBeenCalledWith(
-      expect.objectContaining({
-        detail: expect.objectContaining({ type: "info" }),
-      }),
+    expect(showToast).toHaveBeenCalledWith(
+      "Select a table, chart, or text box.",
+      "info",
     );
   });
 
@@ -156,6 +163,60 @@ describe("Content manager", () => {
     expect(card?.classList.contains("drag-over")).toBe(true);
     card?.dispatchEvent(new DragEvent("dragleave", { bubbles: true }));
     expect(card?.classList.contains("drag-over")).toBe(false);
+  });
+
+  it("links a keyboard selection and unlinks a single source without deleting it", async () => {
+    store.state.tags = [{ id: "tag", name: "Revenue", fileIds: ["old"] }];
+    store.state.files = [
+      { id: "old", name: "income.csv", size: 18 },
+      { id: "new", name: "forecast.csv", size: 22 },
+    ];
+    store.state.selectedFiles = ["new"];
+    const element = await mount();
+    const root = element.shadowRoot!;
+    const link = [...root.querySelectorAll("button")].find(
+      (button) => button.textContent?.trim() === "Link selected",
+    );
+    link!.click();
+    expect(apiService.linkFilesToTag).toHaveBeenCalledWith("workspace", "tag", [
+      "new",
+    ]);
+    root.querySelector<HTMLButtonElement>(".tag-title")!.click();
+    await settle();
+    const modal = root.querySelector("diamyn-tag-modal")!.shadowRoot!;
+    modal
+      .querySelector<HTMLButtonElement>(
+        'button[aria-label="Unlink income.csv"]',
+      )!
+      .click();
+    expect(apiService.unlinkFilesFromTag).toHaveBeenCalledWith(
+      "workspace",
+      "tag",
+      ["old"],
+    );
+    expect(apiService.deleteMultipleFiles).not.toHaveBeenCalled();
+  });
+
+  it("requires confirmation before deleting a file", async () => {
+    store.state.files = [{ id: "report", name: "income.csv", size: 18 }];
+    const element = await mount();
+    const root =
+      element.shadowRoot!.querySelector("diamyn-file-list")!.shadowRoot!;
+    const click = (label: string) =>
+      [...root.querySelectorAll("button")]
+        .find((button) => button.textContent?.trim() === label)!
+        .click();
+    click("Delete");
+    await settle();
+    click("Cancel");
+    await settle();
+    click("Delete");
+    await settle();
+    expect(apiService.deleteMultipleFiles).not.toHaveBeenCalled();
+    click("Confirm delete");
+    expect(apiService.deleteMultipleFiles).toHaveBeenCalledWith("workspace", [
+      "report",
+    ]);
   });
 
   it("releases its store subscription when disconnected", async () => {

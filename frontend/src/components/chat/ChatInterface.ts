@@ -245,10 +245,9 @@ export class ChatInterface extends LitElement {
         ? html`
             <div class="drag-overlay">
               <div class="drag-content">
-                <div class="drag-icon">📁</div>
                 <h3 class="drag-title">Drop your files here</h3>
                 <p class="drag-description">
-                  Support for documents, spreadsheets, and text files
+                  PDF, XLSX, CSV, Markdown or text, up to 10 MB each
                 </p>
               </div>
             </div>

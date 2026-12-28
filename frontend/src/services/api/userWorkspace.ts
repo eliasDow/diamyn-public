@@ -1,4 +1,3 @@
-// userWorkspace.ts - UserWorkspace-related API calls
 import { ENDPOINTS } from "../../constants";
 import { ApiCore } from "./core.js";
 

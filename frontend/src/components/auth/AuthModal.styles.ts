@@ -246,7 +246,6 @@ export const styles = css`
     }
   }
 
-  /* Responsive design */
   @media (max-width: 480px) {
     .modal {
       min-width: auto;

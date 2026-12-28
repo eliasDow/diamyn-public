@@ -16,8 +16,7 @@ export class InputWithTagPills extends LitElement {
   @property({ type: Array }) allFiles: WorkspaceFile[] = [];
   @property({ type: String }) userWorkspaceId: string | null = null;
 
-  @state() private selectedTag: Tag | null = null;
-  @state() private showTagModal = false;
+  @state() private selectedTagId?: string;
   @state() private tagSearch = "";
   @state() private showAllTags = false;
 
@@ -27,7 +26,6 @@ export class InputWithTagPills extends LitElement {
     const target = e.target as HTMLTextAreaElement;
     this.inputValue = target.value;
 
-    // Auto-resize textarea
     target.style.height = "auto";
     target.style.height = Math.min(target.scrollHeight, 120) + "px";
 
@@ -76,18 +74,8 @@ export class InputWithTagPills extends LitElement {
     );
   }
 
-  private _closeTagModal = () => {
-    this.showTagModal = false;
-    this.selectedTag = null;
-  };
-
-  private _showAttachedTagInfo(attachedTag: AttachedTag) {
-    // Find the full tag data from available tags
-    const fullTag = this.availableTags.find((t) => t.id === attachedTag.id);
-    if (fullTag) {
-      this.selectedTag = fullTag;
-      this.showTagModal = true;
-    }
+  private _showAttachedTagInfo(tag: AttachedTag) {
+    this.selectedTagId = tag.id;
   }
 
   private _openFileDialog() {
@@ -101,7 +89,6 @@ export class InputWithTagPills extends LitElement {
 
   private _handleTagSearch(e: Event) {
     this.tagSearch = (e.target as HTMLInputElement).value;
-    // Reset show all when searching
     if (this.tagSearch.trim()) {
       this.showAllTags = false;
     }
@@ -112,6 +99,9 @@ export class InputWithTagPills extends LitElement {
   }
 
   render() {
+    const selectedTag = this.availableTags.find(
+      (tag) => tag.id === this.selectedTagId,
+    );
     const attached = new Set(this.attachedTags.map((tag) => tag.id));
     const available = this.availableTags.filter((tag) => !attached.has(tag.id));
     const search = this.tagSearch.trim().toLowerCase();
@@ -282,18 +272,18 @@ export class InputWithTagPills extends LitElement {
                     stroke-linejoin="round"
                   />
                 </svg>
-                <span>Please attach at least one tag to send your message</span>
+                <span>Attach a tag to send your request.</span>
               </div>
             `
           : ""}
       </div>
 
       <diamyn-tag-modal
-        .tag=${this.selectedTag}
+        .tag=${selectedTag}
         .files=${this.allFiles}
         .userWorkspaceId=${this.userWorkspaceId || ""}
-        ?open=${this.showTagModal}
-        @close=${this._closeTagModal}
+        ?open=${!!selectedTag}
+        @close=${() => (this.selectedTagId = undefined)}
       ></diamyn-tag-modal>
     `;
   }

@@ -38,7 +38,7 @@ export const styles = css`
     top: calc(100% + 8px);
     right: 0;
     width: 220px;
-    max-width: calc(100vw - 24px); /* Ensure it fits on narrow screens */
+    max-width: calc(100vw - 24px);
     background: var(--surface, #ffffff);
     border: 1px solid var(--border-light, #e5e7eb);
     border-radius: var(--radius-lg, 12px);
@@ -120,7 +120,6 @@ export const styles = css`
     opacity: 0.7;
   }
 
-  /* Backdrop to close dropdown */
   .backdrop {
     position: fixed;
     top: 0;
@@ -131,7 +130,6 @@ export const styles = css`
     cursor: default;
   }
 
-  /* Responsive adjustments for narrow screens */
   @media (max-width: 400px) {
     .dropdown {
       width: 180px;
@@ -143,7 +141,7 @@ export const styles = css`
     }
 
     .user-email {
-      font-size: 0.625rem; /* Even smaller for very narrow screens */
+      font-size: 0.625rem;
     }
 
     .logout-btn {

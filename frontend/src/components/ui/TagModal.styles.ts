@@ -23,6 +23,8 @@ export const styles = css`
   }
 
   .modal {
+    display: flex;
+    flex-direction: column;
     background: white;
     border-radius: 12px;
     max-width: 90vw;
@@ -52,7 +54,7 @@ export const styles = css`
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    max-width: calc(100% - 60px); /* Account for close button */
+    max-width: calc(100% - 60px);
   }
 
   .modal-subtitle {
@@ -62,15 +64,6 @@ export const styles = css`
     display: flex;
     align-items: center;
     gap: 8px;
-  }
-
-  .source-badge {
-    background: #3b82f6;
-    color: white;
-    padding: 2px 8px;
-    border-radius: 12px;
-    font-size: 12px;
-    font-weight: 500;
   }
 
   .modal-body {
@@ -157,10 +150,6 @@ export const styles = css`
     overflow-y: auto;
   }
 
-  .empty-content {
-    color: #9ca3af;
-  }
-
   .close-btn {
     position: absolute;
     top: 16px;
@@ -188,10 +177,6 @@ export const styles = css`
     color: #6b7280;
   }
 
-  .timestamp {
-    font-weight: 500;
-  }
-
   .files-section {
     margin-top: 24px;
     padding-top: 20px;
@@ -206,15 +191,6 @@ export const styles = css`
     display: flex;
     align-items: center;
     gap: 8px;
-  }
-
-  .file-count {
-    background: #e0f2fe;
-    color: #0369a1;
-    padding: 2px 8px;
-    border-radius: 12px;
-    font-size: 12px;
-    font-weight: 500;
   }
 
   .files-list {
@@ -234,12 +210,6 @@ export const styles = css`
     font-size: 13px;
   }
 
-  .file-icon {
-    width: 16px;
-    height: 16px;
-    opacity: 0.7;
-  }
-
   .file-name {
     color: #374151;
     font-weight: 500;
@@ -248,6 +218,15 @@ export const styles = css`
     text-overflow: ellipsis;
     white-space: nowrap;
     min-width: 0;
+  }
+
+  .unlink {
+    color: var(--primary);
+    font: inherit;
+    cursor: pointer;
+    border: none;
+    background: transparent;
+    text-decoration: underline;
   }
 
   .no-files {

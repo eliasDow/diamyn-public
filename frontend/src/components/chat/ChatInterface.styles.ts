@@ -2,22 +2,19 @@ import { css } from "lit";
 
 export const styles = css`
   :host {
-    /* Use fixed positioning to escape parent tab constraints */
     position: fixed !important;
-    top: 60px; /* Account for app header */
+    top: 60px;
     left: 0;
     right: 0;
     bottom: 0;
     z-index: 1;
 
-    /* CSS Grid for reliable layout */
     display: grid;
-    grid-template-rows: 1fr auto; /* Messages take available space, input fixed */
+    grid-template-rows: 1fr auto;
 
     box-sizing: border-box;
     overflow: hidden;
 
-    /* Only show when chat tab is active */
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
@@ -29,7 +26,6 @@ export const styles = css`
     pointer-events: auto;
   }
   .main-content {
-    /* Grid item 1 - takes available space */
     display: flex;
     flex-direction: column;
     width: 100%;
@@ -41,19 +37,17 @@ export const styles = css`
     overflow: hidden;
   }
   .messages-container {
-    /* Scrollable area within main content */
     width: 100%;
     box-sizing: border-box;
-    height: 100%; /* Fill available grid space */
+    height: 100%;
     overflow-y: auto;
     overflow-x: hidden;
     padding: var(--spacing-lg, 20px) var(--spacing-md, 12px)
-      var(--spacing-lg, 16px) var(--spacing-md, 12px); /* Extra top and bottom padding to prevent cutoff */
+      var(--spacing-lg, 16px) var(--spacing-md, 12px);
 
-    /* CSS smooth scrolling and scroll anchoring */
     scroll-behavior: smooth;
     overflow-anchor: auto;
-    overscroll-behavior: contain; /* Prevent scroll chaining */
+    overscroll-behavior: contain;
   }
   .messages-container::-webkit-scrollbar {
     width: 6px;
@@ -66,14 +60,13 @@ export const styles = css`
     background: var(--gray-400, #9ca3af);
   }
   .input-area {
-    /* Grid item 2 - fixed height at bottom */
     width: 100%;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
     align-items: center;
     background: var(--background, #f5f6fa);
-    /* Softer border and shadow for cleaner look */
+
     border-top: 1px solid rgba(229, 231, 235, 0.6);
     box-shadow: 0 -1px 3px rgba(0, 0, 0, 0.02);
     padding: var(--spacing-md, 12px) 0;
@@ -125,18 +118,6 @@ export const styles = css`
       transform: scale(1);
       opacity: 1;
     }
-  }
-  .drag-icon {
-    width: 64px;
-    height: 64px;
-    background: var(--primary, #234075);
-    border-radius: var(--radius-xl, 10px);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin: 0 auto var(--spacing-md, 10px);
-    color: var(--white, #fff);
-    font-size: var(--font-size-xl, 1.25rem);
   }
   .drag-title {
     font-size: var(--font-size-lg, 1.125rem);

@@ -1,232 +1,135 @@
+import { LitElement, html, nothing } from "lit";
+import { customElement, property, state } from "lit/decorators.js";
+import { apiService } from "../../services/api-service.js";
+import type { TagContent } from "../../services/api/tag-chat.js";
+import type { Tag } from "../../services/store.js";
+import { tagDate } from "../../utils/tag-utils.js";
+import { showToast } from "./Toast.js";
 import { styles } from "./TagModal.styles.js";
-import { LitElement, html } from "lit";
-import { customElement, property } from "lit/decorators.js";
-
-interface TagContent {
-  shapeId: number;
-  shapeType: string;
-  slideId: number;
-  slideIndex: number;
-  contentRows?: Array<{
-    rowIndex: number;
-    cells: Array<{
-      columnIndex: number;
-      value: string | { text: string; hasImage: boolean };
-    }>;
-  }>;
-  content?: string;
-}
-
-interface TagData {
-  id: string;
-  name: string;
-  label: string;
-  content: TagContent[];
-  slideMetadata: {
-    slideId: number;
-    slideIndex: number;
-    title: string;
-  };
-  source: string;
-  created: string;
-  createdAt?: string;
-  updated: string;
-  fileIds?: string[];
-}
 
 @customElement("diamyn-tag-modal")
 export class TagModal extends LitElement {
-  @property({ type: Object }) tag: TagData | null = null;
-  @property({ type: Boolean }) open = false;
-  @property({ type: Array }) files: Array<{ id: string; name: string }> = [];
-
   static styles = styles;
+  @property({ attribute: false }) tag?: Tag;
+  @property({ type: Boolean }) open = false;
+  @property({ attribute: false }) files: Array<{ id: string; name: string }> =
+    [];
+  @property() userWorkspaceId = "";
+  @state() private unlinking = false;
 
   render() {
-    if (!this.tag) return html``;
-
-    return html`
-      <div class="modal" @click=${this._stopPropagation}>
-        <button class="close-btn" @click=${this._close}>×</button>
-
-        <div class="modal-header">
-          <h2 class="modal-title">${this.tag.name}</h2>
-          <p class="modal-subtitle">
-            ${this.tag.slideMetadata.title} (Slide
-            ${this.tag.slideMetadata.slideIndex})
-          </p>
-        </div>
-
-        <div class="modal-body">
-          ${this.tag.content.map(
-            (item, index) => html`
-              <div class="content-section">
-                <div class="content-header">
-                  Content Item ${index + 1}
-                  <span class="shape-type">${item.shapeType}</span>
-                </div>
-
-                ${(item.shapeType === "table" || item.shapeType === "chart") &&
-                item.contentRows
-                  ? this._renderTable(item.contentRows)
-                  : this._renderText(item.content || "")}
+    const tag = this.tag;
+    if (!tag || !this.open) return nothing;
+    const slide = tag.slideMetadata;
+    const date = tagDate(tag);
+    const fileIds = tag.fileIds ?? [];
+    return html` <section class="modal" role="dialog" aria-label=${tag.name}>
+      <button class="close-btn" aria-label="Close" @click=${this.close}>
+        ×
+      </button>
+      <div class="modal-header">
+        <h2 class="modal-title">${tag.name}</h2>
+        ${slide
+          ? html`<p class="modal-subtitle">
+              ${slide.title} (Slide ${slide.slideIndex})
+            </p>`
+          : nothing}
+      </div>
+      <div class="modal-body">
+        ${tag.content?.map(
+          (item) =>
+            html` <div class="content-section">
+              <div class="content-header">
+                Shape ${item.shapeId}
+                <span class="shape-type">${item.shapeType}</span>
               </div>
-            `,
+              ${this.renderShape(item)}
+            </div>`,
+        )}
+        <div class="files-section">
+          <div class="files-header">Linked files (${fileIds.length})</div>
+          ${fileIds.length
+            ? html` <div class="files-list">
+                ${fileIds.map((id) => this.renderSource(id))}
+              </div>`
+            : html`<div class="no-files">No files linked to this tag</div>`}
+        </div>
+      </div>
+      ${date ? html`<div class="modal-footer">Created ${date}</div>` : nothing}
+    </section>`;
+  }
+
+  private renderShape(item: TagContent) {
+    if (!item.contentRows?.length)
+      return html`<div class="text-content">${item.content || "No text"}</div>`;
+    const [header, ...rows] = item.contentRows;
+    return html` <div class="table-container">
+      <table class="content-table">
+        <thead>
+          <tr>
+            ${header.cells.map(({ value }) => html`<th>${value}</th>`)}
+          </tr>
+        </thead>
+        <tbody>
+          ${rows.map(
+            (row) =>
+              html`<tr>
+                ${row.cells.map(({ value }) => html`<td>${value}</td>`)}
+              </tr>`,
           )}
-          ${this._renderLinkedFiles()}
-        </div>
+        </tbody>
+      </table>
+    </div>`;
+  }
 
-        <div class="modal-footer">
-          <span class="timestamp"
-            >Created:
-            ${new Date(
-              this.tag.createdAt ?? this.tag.created,
-            ).toLocaleString()}</span
+  private renderSource(id: string) {
+    const file = this.files.find((item) => item.id === id);
+    return html`<div class="file-item">
+      <span class="file-name" title=${file?.name ?? ""}
+        >${file?.name ?? "Missing file"}</span
+      >
+      ${file
+        ? html`<button
+            class="unlink"
+            ?disabled=${this.unlinking}
+            aria-label=${"Unlink " + file.name}
+            @click=${() => this.unlink(id)}
           >
-        </div>
-      </div>
-    `;
+            Unlink
+          </button>`
+        : nothing}
+    </div>`;
   }
 
-  private _renderTable(
-    rows: Array<{
-      cells: Array<{
-        value: string | number | { text: string; hasImage?: boolean };
-      }>;
-    }>,
-  ) {
-    if (!rows || rows.length === 0)
-      return html`<div class="text-content empty-content">No table data</div>`;
-
-    const headerRow = rows[0];
-    const dataRows = rows.slice(1);
-
-    return html`
-      <div class="table-container">
-        <table class="content-table">
-          <thead>
-            <tr>
-              ${headerRow.cells.map((cell) => {
-                const cellText =
-                  typeof cell.value === "object" ? cell.value.text : cell.value;
-                const hasImage =
-                  typeof cell.value === "object" && cell.value.hasImage;
-                return html`<th title="${cellText}">
-                  ${hasImage
-                    ? html`<span style="color: #f59e0b; margin-right: 4px;"
-                        >🖼️</span
-                      >`
-                    : ""}
-                  ${cellText}
-                </th>`;
-              })}
-            </tr>
-          </thead>
-          <tbody>
-            ${dataRows.map(
-              (row) => html`
-                <tr>
-                  ${row.cells.map((cell) => {
-                    const cellText =
-                      typeof cell.value === "string" ||
-                      typeof cell.value === "number"
-                        ? cell.value
-                        : cell.value.text;
-                    const hasImage =
-                      typeof cell.value === "object" && cell.value.hasImage;
-                    return html`<td title="${cellText}">
-                      ${hasImage
-                        ? html`<span style="color: #f59e0b; margin-right: 4px;"
-                            >🖼️</span
-                          >`
-                        : ""}
-                      ${cellText}
-                    </td>`;
-                  })}
-                </tr>
-              `,
-            )}
-          </tbody>
-        </table>
-      </div>
-    `;
+  private async unlink(id: string) {
+    if (!this.tag || !this.userWorkspaceId || this.unlinking) return;
+    this.unlinking = true;
+    try {
+      await apiService.unlinkFilesFromTag(this.userWorkspaceId, this.tag.id, [
+        id,
+      ]);
+    } catch {
+      showToast("Could not unlink the file.", "error");
+    } finally {
+      this.unlinking = false;
+    }
   }
 
-  private _renderText(content: string) {
-    return html`
-      <div class="text-content ${!content ? "empty-content" : ""}">
-        ${content || "No text content"}
-      </div>
-    `;
-  }
-
-  private _stopPropagation(e: Event) {
-    e.stopPropagation();
-  }
-
-  private _close() {
+  private close() {
     this.dispatchEvent(new CustomEvent("close", { bubbles: true }));
   }
 
   connectedCallback() {
     super.connectedCallback();
-    document.addEventListener("keydown", this._handleKeydown);
+    document.addEventListener("keydown", this.onKeydown);
   }
 
   disconnectedCallback() {
+    document.removeEventListener("keydown", this.onKeydown);
     super.disconnectedCallback();
-    document.removeEventListener("keydown", this._handleKeydown);
   }
 
-  private _handleKeydown = (e: KeyboardEvent) => {
-    if (e.key === "Escape" && this.open) {
-      this._close();
-    }
+  private onKeydown = (event: KeyboardEvent) => {
+    if (event.key === "Escape" && this.open) this.close();
   };
-
-  private _renderLinkedFiles() {
-    const fileIds = this.tag?.fileIds || [];
-    const linkedFiles = fileIds
-      .map((fileId) => this.files.find((file) => file.id === fileId))
-      .filter(Boolean);
-
-    return html`
-      <div class="files-section">
-        <div class="files-header">
-          Linked Files
-          <span class="file-count">${fileIds.length}</span>
-        </div>
-
-        ${fileIds.length === 0
-          ? html` <div class="no-files">No files linked to this tag</div> `
-          : html`
-              <div class="files-list">
-                ${linkedFiles.map(
-                  (file) => html`
-                    <div class="file-item">
-                      <span class="file-icon">📄</span>
-                      <span
-                        class="file-name"
-                        title="${file?.name || "Unknown File"}"
-                        >${file?.name || "Unknown File"}</span
-                      >
-                    </div>
-                  `,
-                )}
-                ${fileIds.length > linkedFiles.length
-                  ? html`
-                      <div class="file-item">
-                        <span class="file-icon">⚠️</span>
-                        <span class="file-name" style="color: #f59e0b;">
-                          ${fileIds.length - linkedFiles.length} file(s) not
-                          found
-                        </span>
-                      </div>
-                    `
-                  : ""}
-              </div>
-            `}
-      </div>
-    `;
-  }
 }

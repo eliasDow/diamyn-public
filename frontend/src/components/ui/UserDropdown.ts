@@ -16,7 +16,6 @@ export class UserDropdown extends LitElement {
 
   connectedCallback() {
     super.connectedCallback();
-    // Close dropdown when clicking outside
     document.addEventListener("click", this._handleOutsideClick);
   }
 

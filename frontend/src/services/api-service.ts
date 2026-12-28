@@ -37,7 +37,6 @@ class WorkspaceApi {
 
   async updateTag(userWorkspaceId: string, tagId: string, updates: TagName) {
     const updatedTag = await updateTagApi(userWorkspaceId, tagId, updates);
-    // Update local store with the updates that were sent, not the full response
     if (userWorkspaceId === appStore.get().userWorkspaceId)
       updateTag(tagId, updates);
     return updatedTag;
@@ -48,7 +47,6 @@ class WorkspaceApi {
     if (userWorkspaceId === appStore.get().userWorkspaceId) removeTag(tagId);
   }
 
-  // Files
   async uploadFile(userWorkspaceId: string, file: File) {
     const source = await uploadSource(file);
     const registered = await registerUploadedFile(userWorkspaceId, {
@@ -75,14 +73,12 @@ class WorkspaceApi {
     if (userWorkspaceId === appStore.get().userWorkspaceId) removeFile(fileId);
   }
 
-  // Bulk operations
   async deleteMultipleFiles(userWorkspaceId: string, fileIds: string[]) {
     for (const fileId of fileIds) {
       await this.deleteFile(userWorkspaceId, fileId);
     }
   }
 
-  // File-Tag Linking
   async linkFilesToTag(
     userWorkspaceId: string,
     tagId: string,
@@ -111,7 +107,6 @@ class WorkspaceApi {
     return response.tag;
   }
 
-  // Load all content data
   async loadContentData(userWorkspaceId: string) {
     try {
       setLoading(true);
