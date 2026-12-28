@@ -2,7 +2,7 @@ using System;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
-using Microsoft.Office.Core;
+using MsoCTPDockPosition = Microsoft.Office.Core.MsoCTPDockPosition;
 using Microsoft.Office.Tools;
 using PowerPoint = Microsoft.Office.Interop.PowerPoint;
 
