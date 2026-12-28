@@ -134,7 +134,7 @@ namespace DiamynPowerPointAddIn.Services
                 if (string.IsNullOrWhiteSpace(text)) throw new ReviewException("The replacement text is empty.");
                 var range = shape.TextFrame.TextRange;
                 var changes = Snapshot(TextGrid(range.Text)).Changes(revision, TextGrid(text));
-                if (changes.Count > 0) range.Text = text;
+                if (changes.Count > 0) FormattedText.Update(shape.TextFrame, text);
             }
             else
             {
@@ -148,7 +148,7 @@ namespace DiamynPowerPointAddIn.Services
                     for (int row = table.Rows.Count; row < proposed.Length; row++) table.Rows.Add();
                     for (int col = table.Columns.Count; col < proposed[0].Length; col++) table.Columns.Add();
                     foreach (var cell in changes)
-                        table.Cell(cell.row + 1, cell.column + 1).Shape.TextFrame.TextRange.Text = cell.value;
+                        FormattedText.Update(table.Cell(cell.row + 1, cell.column + 1).Shape.TextFrame, cell.value);
                 }
             }
             return new { success = true };

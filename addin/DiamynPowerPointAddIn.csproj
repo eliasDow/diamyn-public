@@ -143,6 +143,8 @@
     </Compile>
     <Compile Include="Services\PowerPointSession.cs" />
     <Compile Include="Services\ShapeSnapshot.cs" />
+    <Compile Include="Services\TextEdits.cs" />
+    <Compile Include="Services\FormattedText.cs" />
     <Compile Include="Services\ChartWorksheet.cs" />
     <Compile Include="Properties\AssemblyInfo.cs">
       <SubType>Code</SubType>
