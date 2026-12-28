@@ -2,7 +2,7 @@ import { sourceError } from "../../services/api/upload.js";
 import { LitElement, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { FileUpload as FileUploadType } from "../../types.js";
-import { formatFileSize } from "../../utils/file-utils.js";
+import { formatFileSize, fileTypeLabel } from "../../utils/file-utils.js";
 import { styles } from "./FileUpload.styles.js";
 
 @customElement("diamyn-file-upload")
@@ -51,7 +51,7 @@ export class FileUpload extends LitElement {
                     <li class="file-item">
                       <div class="file-info">
                         <div class="file-type-icon">
-                          ${this._getFileIcon(file.name)}
+                          ${fileTypeLabel(file.name)}
                         </div>
                         <div class="file-details">
                           <div class="file-name">${file.name}</div>
@@ -124,33 +124,6 @@ export class FileUpload extends LitElement {
       this.dispatchEvent(
         new CustomEvent("files-changed", { detail: { files: all } }),
       );
-    }
-  }
-
-  private _getFileIcon(fileName: string): string {
-    const ext = fileName.slice(fileName.lastIndexOf(".")).toLowerCase();
-    switch (ext) {
-      case ".pdf":
-        return "PDF";
-      case ".doc":
-      case ".docx":
-        return "DOC";
-      case ".xls":
-      case ".xlsx":
-        return "XLS";
-      case ".ppt":
-      case ".pptx":
-        return "PPT";
-      case ".txt":
-        return "TXT";
-      case ".csv":
-        return "CSV";
-      case ".json":
-        return "JSON";
-      case ".xml":
-        return "XML";
-      default:
-        return "📄";
     }
   }
 }

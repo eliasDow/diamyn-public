@@ -1,240 +1,40 @@
-import { sanitizeHtml } from "../../utils/safe-html.js";
-import { LitElement, html } from "lit";
+import { LitElement, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { unsafeHTML } from "lit/directives/unsafe-html.js";
-import type { ChatMessage as ChatMessageType } from "../../types.js";
-import { formatFileSize, getFileIcon } from "../../utils/file-utils.js";
+import type { ChatMessage as Message } from "../../types.js";
+import { formatFileSize } from "../../utils/file-utils.js";
 import { styles } from "./ChatMessage.styles.js";
+
+function formatTime(time: Date) {
+  const today = time.toDateString() === new Date().toDateString();
+  return time.toLocaleString(undefined, {
+    ...(today ? {} : { month: "short", day: "numeric" }),
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
 
 @customElement("diamyn-chat-message")
 export class ChatMessage extends LitElement {
-  @property({ type: Object }) message!: ChatMessageType;
-  @property({ type: Array }) availableTags: any[] = [];
-
   static styles = styles;
+  @property({ attribute: false }) message!: Message;
 
   render() {
-    const contentText = this.message.content.text;
-    const isFileMessage = this.message.type === "file";
-    if (isFileMessage && this.message.fileInfo) {
-      return this._renderFileMessage();
-    }
-
+    const { role, attachedTags, fileInfo, content, timestamp } = this.message;
     return html`
-      <div class="message ${this.message.role}">
-        <div class="avatar">${this.message.role === "user" ? "U" : "AI"}</div>
-        <div class="content">
-          ${this._renderAttachedTags()}
-          ${contentText
-            ? html`
-                <div class="message-content">
-                  ${unsafeHTML(sanitizeHtml(contentText))}
-                </div>
-              `
-            : ""}
-          ${this.message.timestamp
-            ? html`
-                <div class="message-timestamp">
-                  ${this._formatTimestamp(this.message.timestamp)}
-                </div>
-              `
-            : ""}
-        </div>
-      </div>
+      <article class=${role}>
+        <header>
+          ${role === "user" ? "You" : "Diamyn"}
+          ${timestamp ? html`<time>${formatTime(timestamp)}</time>` : nothing}
+        </header>
+        ${attachedTags?.map(
+          (tag) => html`<span class="tag">#${tag.name}</span>`,
+        )}
+        ${fileInfo
+          ? html`<div class="file">
+              ${fileInfo.name} · ${formatFileSize(fileInfo.size)}
+            </div>`
+          : html`<div class="message-content">${content.text}</div>`}
+      </article>
     `;
-  }
-
-  private _renderAttachedTags() {
-    if (!this.message.attachedTags || this.message.attachedTags.length === 0) {
-      return "";
-    }
-
-    return html`
-      <div class="attached-tags">
-        ${this.message.attachedTags.map((tag) => {
-          const tagInfo = this._getTagDisplayInfo(tag);
-          return html`
-            <div
-              class="attached-tag-pill"
-              title="${tagInfo.tooltip}"
-              @click=${() => this._handleTagClick(tag)}
-            >
-              <div class="tag-icon">${tagInfo.icon}</div>
-              <div class="tag-metadata">
-                <span class="tag-name">${tag.name}</span>
-                <div class="tag-count">${tagInfo.itemCount}</div>
-                <div class="tag-date">${tagInfo.dateFormatted}</div>
-              </div>
-            </div>
-          `;
-        })}
-      </div>
-    `;
-  }
-
-  private _renderFileMessage() {
-    const fileInfo = this.message.fileInfo!;
-    const fileIcon = getFileIcon(fileInfo.extension);
-    const fileSize = formatFileSize(fileInfo.size);
-    const timestamp = this._formatTimestamp(this.message.timestamp);
-
-    return html`
-      <div class="message ${this.message.role}">
-        <div class="avatar">${this.message.role === "user" ? "U" : "AI"}</div>
-        <div class="content">
-          ${this._renderAttachedTags()}
-          <div class="file-message">
-            <div class="file-icon">${fileIcon}</div>
-            <div class="file-details">
-              <div class="file-name">${fileInfo.name}</div>
-              <div class="file-meta">
-                <span class="file-size">${fileSize}</span>
-                <span class="file-type">${fileInfo.extension.slice(1)}</span>
-                <div class="upload-status">
-                  <div class="upload-icon">✓</div>
-                  <span>Ready for analysis</span>
-                </div>
-              </div>
-            </div>
-          </div>
-          ${timestamp
-            ? html` <div class="message-timestamp">${timestamp}</div> `
-            : ""}
-        </div>
-      </div>
-    `;
-  }
-
-  private _formatTimestamp(timestamp?: Date): string {
-    if (!timestamp) return "";
-
-    const now = new Date();
-    const isToday = timestamp.toDateString() === now.toDateString();
-
-    if (isToday) {
-      // Format as time only for today: 9:15am
-      return timestamp
-        .toLocaleTimeString("en-US", {
-          hour: "numeric",
-          minute: "2-digit",
-          hour12: true,
-        })
-        .toLowerCase();
-    } else {
-      // Format as date and time for other days: Dec 29, 9:15am
-      return timestamp
-        .toLocaleDateString("en-US", {
-          month: "short",
-          day: "numeric",
-          hour: "numeric",
-          minute: "2-digit",
-          hour12: true,
-        })
-        .toLowerCase();
-    }
-  }
-
-  private _getTagDisplayInfo(tag: any) {
-    // Try to find the full tag data from availableTags
-    const fullTag = this.availableTags.find((t) => t.id === tag.id);
-
-    if (fullTag) {
-      // Use the full tag data
-      const fileCount = fullTag.fileIds?.length || 0;
-      const contentCount = fullTag.content?.length || 0;
-      const createdDate = fullTag.created || fullTag.createdAt || new Date();
-
-      const itemCount =
-        fileCount > 0
-          ? `${fileCount} file${fileCount === 1 ? "" : "s"}`
-          : contentCount > 0
-            ? `${contentCount} item${contentCount === 1 ? "" : "s"}`
-            : "No items";
-
-      const dateFormatted = this._formatTagDate(createdDate);
-      const tagIcon = this._getTagIcon(fullTag);
-
-      const tooltip = `#${tag.name} • ${itemCount} • ${dateFormatted}`;
-
-      return {
-        itemCount,
-        dateFormatted,
-        tooltip,
-        icon: tagIcon,
-      };
-    } else {
-      // Fallback to basic tag data
-      const fileCount = tag.associatedFileIds?.length || 0;
-      const createdDate = new Date();
-
-      const itemCount =
-        fileCount > 0
-          ? `${fileCount} file${fileCount === 1 ? "" : "s"}`
-          : "No items";
-
-      const dateFormatted = this._formatTagDate(createdDate);
-      const tagIcon = this._getTagIcon(tag);
-
-      const tooltip = `#${tag.name} • ${itemCount} • ${dateFormatted}`;
-
-      return {
-        itemCount,
-        dateFormatted,
-        tooltip,
-        icon: tagIcon,
-      };
-    }
-  }
-
-  private _getTagIcon(tag: any): string {
-    // Determine tag type and return appropriate icon
-    const fileCount = tag.fileCount || 0;
-    const contentCount = tag.contentCount || tag.content?.length || 0;
-
-    if (fileCount > 0) {
-      return "📁"; // File folder icon
-    } else if (contentCount > 0) {
-      return "📊"; // Chart/data icon
-    } else {
-      return "#"; // Default hashtag
-    }
-  }
-
-  private _formatTagDate(dateInput: string | Date): string {
-    try {
-      const date = new Date(dateInput);
-      const now = new Date();
-      const diffMs = now.getTime() - date.getTime();
-      const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-
-      if (diffDays === 0) {
-        return "Today";
-      } else if (diffDays === 1) {
-        return "Yesterday";
-      } else if (diffDays < 7) {
-        return `${diffDays}d ago`;
-      } else if (diffDays < 30) {
-        const weeks = Math.floor(diffDays / 7);
-        return `${weeks}w ago`;
-      } else {
-        return date.toLocaleDateString("en-US", {
-          month: "short",
-          day: "numeric",
-        });
-      }
-    } catch (error) {
-      return "Unknown";
-    }
-  }
-
-  private _handleTagClick(tag: any) {
-    // Dispatch event for tag interaction
-    this.dispatchEvent(
-      new CustomEvent("tag-click", {
-        detail: tag,
-        bubbles: true,
-        composed: true,
-      }),
-    );
   }
 }

@@ -2,7 +2,7 @@ import { LitElement, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { apiService } from "../../services/api-service.js";
 import { appStore, setSelectedFiles } from "../../services/store.js";
-import { formatFileSize } from "../../utils/file-utils.js";
+import { formatFileSize, fileTypeLabel } from "../../utils/file-utils.js";
 import { styles } from "./FileList.styles.js";
 
 import type { File as FileItem } from "../../services/store.js";
@@ -89,9 +89,7 @@ export class FileList extends LitElement {
                 ${this.deletingFileId === file.id ? "!" : "×"}
               </button>
               <div class="file-header">
-                <span class="file-icon"
-                  >${this._getFileIcon(file.extension)}</span
-                >
+                <span class="file-icon">${fileTypeLabel(file.name)}</span>
                 <div class="file-info">
                   <div class="file-name" title="${file.name}">${file.name}</div>
                 </div>
@@ -281,161 +279,6 @@ export class FileList extends LitElement {
     } catch (error) {
       console.error("Failed to delete files:", error);
       this._showToast("Failed to delete files. Please try again.", "error");
-    }
-  }
-
-  _getFileIcon(extension: string) {
-    switch ((extension || "").toLowerCase()) {
-      case ".pdf":
-        return html`<svg
-          width="20"
-          height="20"
-          viewBox="0 0 20 20"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <rect width="20" height="20" rx="4" fill="#e74c3c" />
-          <text
-            x="50%"
-            y="60%"
-            text-anchor="middle"
-            fill="#fff"
-            font-size="10"
-            font-family="Work Sans, Segoe UI, Arial, sans-serif"
-            font-weight="bold"
-          >
-            PDF
-          </text>
-        </svg>`;
-      case ".xls":
-      case ".xlsx":
-        return html`<svg
-          width="20"
-          height="20"
-          viewBox="0 0 20 20"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <rect width="20" height="20" rx="4" fill="#198155" />
-          <text
-            x="50%"
-            y="60%"
-            text-anchor="middle"
-            fill="#fff"
-            font-size="10"
-            font-family="Work Sans, Segoe UI, Arial, sans-serif"
-            font-weight="bold"
-          >
-            XLS
-          </text>
-        </svg>`;
-      case ".doc":
-      case ".docx":
-        return html`<svg
-          width="20"
-          height="20"
-          viewBox="0 0 20 20"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <rect width="20" height="20" rx="4" fill="#234075" />
-          <text
-            x="50%"
-            y="60%"
-            text-anchor="middle"
-            fill="#fff"
-            font-size="10"
-            font-family="Work Sans, Segoe UI, Arial, sans-serif"
-            font-weight="bold"
-          >
-            DOC
-          </text>
-        </svg>`;
-      case ".ppt":
-      case ".pptx":
-        return html`<svg
-          width="20"
-          height="20"
-          viewBox="0 0 20 20"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <rect width="20" height="20" rx="4" fill="#b8860b" />
-          <text
-            x="50%"
-            y="60%"
-            text-anchor="middle"
-            fill="#fff"
-            font-size="10"
-            font-family="Work Sans, Segoe UI, Arial, sans-serif"
-            font-weight="bold"
-          >
-            PPT
-          </text>
-        </svg>`;
-      case ".csv":
-        return html`<svg
-          width="20"
-          height="20"
-          viewBox="0 0 20 20"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <rect width="20" height="20" rx="4" fill="#3b4756" />
-          <text
-            x="50%"
-            y="60%"
-            text-anchor="middle"
-            fill="#fff"
-            font-size="10"
-            font-family="Work Sans, Segoe UI, Arial, sans-serif"
-            font-weight="bold"
-          >
-            CSV
-          </text>
-        </svg>`;
-      case ".txt":
-        return html`<svg
-          width="20"
-          height="20"
-          viewBox="0 0 20 20"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <rect width="20" height="20" rx="4" fill="#6b7280" />
-          <text
-            x="50%"
-            y="60%"
-            text-anchor="middle"
-            fill="#fff"
-            font-size="10"
-            font-family="Work Sans, Segoe UI, Arial, sans-serif"
-            font-weight="bold"
-          >
-            TXT
-          </text>
-        </svg>`;
-      default:
-        return html`<svg
-          width="20"
-          height="20"
-          viewBox="0 0 20 20"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <rect width="20" height="20" rx="4" fill="#d1d5db" />
-          <text
-            x="50%"
-            y="60%"
-            text-anchor="middle"
-            fill="#374151"
-            font-size="10"
-            font-family="Work Sans, Segoe UI, Arial, sans-serif"
-            font-weight="bold"
-          >
-            FILE
-          </text>
-        </svg>`;
     }
   }
 

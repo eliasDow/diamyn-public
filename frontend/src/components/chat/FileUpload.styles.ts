@@ -83,7 +83,7 @@ export const styles = css`
     min-width: 0;
   }
   .file-type-icon {
-    width: 32px;
+    width: 36px;
     height: 32px;
     background: linear-gradient(
       135deg,
@@ -95,7 +95,7 @@ export const styles = css`
     align-items: center;
     justify-content: center;
     color: var(--white, #fff);
-    font-size: 14px;
+    font-size: 10px;
     font-weight: var(--font-weight-semibold, 600);
     flex-shrink: 0;
   }

@@ -62,6 +62,14 @@ export const styles = css`
 
   .file-icon {
     flex-shrink: 0;
+    min-width: 32px;
+    padding: 4px 2px;
+    border-radius: var(--radius-sm);
+    color: var(--primary);
+    background: var(--primary-100);
+    text-align: center;
+    font-size: 10px;
+    font-weight: 600;
   }
 
   .file-info {

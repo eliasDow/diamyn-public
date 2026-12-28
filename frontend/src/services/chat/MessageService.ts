@@ -172,18 +172,4 @@ export class MessageService {
       }),
     );
   }
-
-  shouldShowCitations(message: ChatMessage): boolean {
-    return !!(message.content.citations && message.content.citations.size > 0);
-  }
-
-  /**
-   * Determine if text refinements should be shown for a message
-   */
-  shouldShowTextRefinements(message: ChatMessage): boolean {
-    return !!(
-      message.content.textRefinements &&
-      message.content.textRefinements.length > 0
-    );
-  }
 }

@@ -1,8 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type {
-  ChatMessage,
-  FileUpload as FileUploadType,
-} from "../../../types.js";
+import type { FileUpload as FileUploadType } from "../../../types.js";
 import { ConversationsApi } from "../../api/conversations.js";
 import { MessageService } from "../MessageService.js";
 
@@ -217,71 +214,6 @@ describe("MessageService", () => {
           gcsUrl: "https://storage.googleapis.com/file.pdf",
         },
       });
-    });
-  });
-
-  describe("shouldShowCitations", () => {
-    it("should return true when message has citations", () => {
-      const message: ChatMessage = {
-        role: "llm",
-        content: {
-          text: "Message with citations",
-          citations: new Map([["source1", 1]]),
-        },
-        timestamp: new Date(),
-        type: "text",
-      };
-
-      expect(messageService.shouldShowCitations(message)).toBe(true);
-    });
-
-    it("should return false when message has no citations", () => {
-      const message: ChatMessage = {
-        role: "llm",
-        content: {
-          text: "Message without citations",
-        },
-        timestamp: new Date(),
-        type: "text",
-      };
-
-      expect(messageService.shouldShowCitations(message)).toBe(false);
-    });
-  });
-
-  describe("shouldShowTextRefinements", () => {
-    it("should return true when message has text refinements", () => {
-      const message: ChatMessage = {
-        role: "llm",
-        content: {
-          text: "Message with refinements",
-          textRefinements: [
-            {
-              shapeId: 1,
-              originalText: "old",
-              suggestedText: "new",
-              reasoning: "Updated source",
-            },
-          ],
-        },
-        timestamp: new Date(),
-        type: "text",
-      };
-
-      expect(messageService.shouldShowTextRefinements(message)).toBe(true);
-    });
-
-    it("should return false when message has no text refinements", () => {
-      const message: ChatMessage = {
-        role: "llm",
-        content: {
-          text: "Message without refinements",
-        },
-        timestamp: new Date(),
-        type: "text",
-      };
-
-      expect(messageService.shouldShowTextRefinements(message)).toBe(false);
     });
   });
 });
