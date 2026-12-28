@@ -52,18 +52,24 @@ export class TableWithActions extends LitElement {
           ? html` <div class="table-content">
               <div class="table-container">
                 <div class="table-actions">
-                  <button class="copy-button" @click=${this.copy}>Copy</button>
-                  ${canApply
-                    ? html`<button
-                        class="insert-button"
-                        ?disabled=${this.applying}
-                        @click=${this.apply}
-                      >
-                        ${this.applying ? "Updating…" : "Update"}
-                      </button>`
-                    : powerPoint.available()
-                      ? html`<span>Tag again to update</span>`
-                      : nothing}
+                  <slot name="actions"
+                    ><button class="copy-button" @click=${this.copy}>
+                      Copy
+                    </button>
+                    ${canApply
+                      ? html`<button
+                          class="insert-button"
+                          ?disabled=${this.applying}
+                          @click=${this.apply}
+                        >
+                          ${this.applying
+                            ? "Updating…"
+                            : "Update in PowerPoint"}
+                        </button>`
+                      : powerPoint.available()
+                        ? html`<span>Tag again to update</span>`
+                        : nothing}
+                  </slot>
                 </div>
                 <div class="table-scroll">
                   <table>

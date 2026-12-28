@@ -55,6 +55,7 @@ export const styles = css`
     flex-direction: column;
   }
   .table-actions {
+    flex-wrap: wrap;
     order: 1;
     justify-content: flex-end;
     padding: 10px 16px;

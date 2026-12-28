@@ -80,7 +80,7 @@ export class TextDiff extends LitElement {
           }
         }}
       >
-        Update
+        Update in PowerPoint
       </button>
     </div>`;
   }

@@ -1,9 +1,0 @@
-{
-  "description": "Synthetic quarterly results for the offline demo.",
-  "source_csv": "Metric,2025\nRevenue,$120\n",
-  "table": [
-    ["Metric", "2025"],
-    ["Revenue", "$100.00"],
-    ["Operating margin", "18%"]
-  ]
-}
