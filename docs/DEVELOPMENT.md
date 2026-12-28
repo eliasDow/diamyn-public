@@ -2,19 +2,46 @@
 
 ## Local example and checks
 
-Follow the [README](../README.md#try-one-update) for the Python 3.12 environment and optional browser preview. On Windows, create the environment with `py -3.12 -m venv .venv` and activate it in PowerShell with `.\.venv\Scripts\Activate.ps1`. Use Node.js 22.22 or a newer 22.x release for the frontend.
+The command-line sample needs Python 3.12. Use Node.js 22.22 or a newer 22.x release for the task pane and browser demo.
 
-After activating the environment, run these commands from the repository root.
+```sh
+git clone https://github.com/eliasDow/diamyn-public.git
+cd diamyn-public
+python3.12 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r backend/requirements.lock.txt
+python -m pip install --no-deps -e backend
+python tools/demo.py --output dist/updated.pptx
+```
+
+On Windows, create the environment with `py -3.12 -m venv .venv` and activate it in PowerShell with `.\.venv\Scripts\Activate.ps1`. Choose a fresh filename for each export.
+
+The sample posts the [CSV](../examples/synthetic-income.csv) and a table from the [presentation](../examples/quarterly.pptx) through Flask’s test client. It uses a temporary SQLite database. Revenue should change from `$100.00` to `$120.00`. Operating margin should stay at 18%.
+
+The default [sample model](../tools/demo_model.py) runs locally, even if a provider key is set. To test Gemini instead, set `GEMINI_API_KEY` in your shell and run `python tools/demo.py --gemini`. This sends the sample to Gemini and can make up to three billable calls. The script prints the actual searches and checks the saved edit against the expected result. Set `GEMINI_MODEL` to override the default.
 
 ```sh
 npm ci --prefix frontend --ignore-scripts
 python -m pip check
 make check
+make addin
 ```
 
-`make check` runs the frontend tests and production build, Python tests, formatting checks, the [publication scan](../tools/check_publication.py), and the offline demo. The scan checks Git-visible paths and a limited set of credential patterns. Run `make addin` separately with the .NET 8 SDK to test native edit planning without Office.
+`make check` runs the frontend tests and production build, Python tests, formatting checks, the [publication scan](../tools/check_publication.py), and the command-line example. The scan checks Git-visible paths and a limited set of credential patterns. `make addin` uses the .NET 8 SDK to test native edit planning without Office.
 
-The demo sends the [CSV](../examples/synthetic-income.csv) and a table from the [example presentation](../examples/quarterly.pptx) through Flask's test client. It uses a temporary SQLite database. The [file writer](../tools/demo_deck.py) handles only this single-table fixture. Use a fresh filename for `--output`. The preview serves only synthetic example data on `127.0.0.1:4173`.
+## Browser demo
+
+Run `python tools/demo.py --preview` after installing both sets of dependencies. Open [localhost:4173](http://127.0.0.1:4173). The first build downloads the Python runtime dependencies and verifies the wheels against the Pyodide lock file.
+
+The [public demo](https://eliasdow.github.io/diamyn-public/) serves the same build from GitHub Pages. A [web worker](../frontend/src/playground.worker.ts) runs the [Python workflow](../tools/playground.py) in Pyodide. It creates a CSV from the two source inputs, searches it and returns a proposal to the task pane’s review component. The [file writer](../tools/demo_deck.py) replaces text runs in the bundled slide after approval. It supports only this fixture.
+
+To repeat the CI browser check locally, run these commands from the repo root.
+
+```sh
+npm run build:demo --prefix frontend
+(cd frontend && npx playwright install --only-shell chromium)
+npm run check:demo --prefix frontend
+```
 
 ## Live task pane
 

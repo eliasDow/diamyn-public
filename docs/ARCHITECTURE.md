@@ -29,15 +29,15 @@ The [search tool](../backend/src/diamyn/sources/retrieve.py) matches literal tex
 
 The agent gets at most three model calls, including searches and corrections. The last call must return a proposal or questions. A structurally valid draft that fails a domain check can go back to the model with the reason. Malformed JSON, an unknown source, or a size limit ends the request. No tool can fetch an arbitrary URL, execute code, or call Office.
 
-The default for direct API requests is `source_mode: "inline"`. This sends the selected passages in one model call. The task pane and [offline demo](../tools/demo.py) use `"search"`. [Tests](../backend/tests/test_source_search.py) cover both successful revisions and the stopping conditions.
+The default for direct API requests is `source_mode: "inline"`. This sends the selected passages in one model call. The task pane and [command-line example](../tools/demo.py) use `"search"`. Saved proposals record each query, source IDs and the number of passages returned, including empty searches. [Tests](../backend/tests/test_source_search.py) cover both successful revisions and the stopping conditions.
 
 ## 3. Validate and review
 
 The [schema](../backend/src/diamyn/proposals/models.py) allows cell replacements, appended rows or columns, and text replacements. The [validator](../backend/src/diamyn/proposals/validation.py) applies changes to a private copy and rejects the whole draft on a conflict. The model cannot supply the authoritative old values.
 
-[Evidence checks](../backend/src/diamyn/proposals/evidence.py) look for the proposed amount in an allowed passage, including its sign and percent marker. [Table formatting](../backend/src/diamyn/proposals/tables.py) can restore thousands separators and pad decimals without rounding. A citation establishes where a number appears. The reviewer still needs to check its meaning and any factual claims in rewritten text.
+[Evidence checks](../backend/src/diamyn/proposals/evidence.py) look for the proposed amount in an allowed passage, including its sign and percent marker. [Table formatting](../backend/src/diamyn/proposals/tables.py) can restore thousands separators and pad decimals without rounding. Each figure in a text rewrite must also appear in a cited passage or the cited original text. The reviewer still needs to check its meaning and any factual claims in rewritten text.
 
-Only a validated proposal goes into storage. The task pane shows changes alongside numbered references. The server streams progress events and a single final result. The [runner](../backend/src/diamyn/jobs/runner.py) separates that result from its bounded progress queue. Cancellation stops subsequent work. A provider call already in flight may finish.
+The server saves the final proposal after validation. The task pane shows changes alongside numbered references. The server streams progress events and a single final result. The [runner](../backend/src/diamyn/jobs/runner.py) separates that result from its bounded progress queue. Cancellation stops subsequent work. A provider call already in flight may finish.
 
 ## 4. Apply an approved edit
 
@@ -49,3 +49,9 @@ The host resolves the slide by ID, then finds the shape on that slide. It reread
 - **Charts.** The [worksheet adapter](../addin/Services/ChartWorksheet.cs) edits values in a single embedded Excel worksheet starting at A1. The first column holds categories and later columns hold numeric series. The adapter refuses external links and checks for formulas before writing changed cells. It resets the chart's data range only when the grid grows.
 
 The revision covers content and identity. A formatting-only change or a formula change that produces the same value can leave it unchanged. Office writes span multiple calls. After a mid-write failure, inspect the slide for partial changes before retrying.
+
+## Browser demo
+
+The [local model](../tools/demo_model.py) compares character trigrams in the request with labeled example phrases using cosine similarity. It can select either or both rows of the sample table. For “update sales” it first searches for “Sales”. An empty result leaves one more search for “Revenue” before the final call. The model takes the amount and citation from the returned row. The same three-call limit and validator apply to both providers.
+
+The [demo build](../tools/build_demo.py) includes the sample slide, Python modules and a browser runtime. It has no Firebase configuration or model key. The [Chromium check](../frontend/check-demo.mjs) disconnects the browser after loading, then exercises editing, exporting, restoring the slide and handling missing data.

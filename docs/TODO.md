@@ -14,5 +14,7 @@ Start with the [local setup](DEVELOPMENT.md#powerpoint-for-windows), a copy of t
 
 ## Firebase and Gemini
 
+- [ ] Run `python tools/demo.py --gemini` with a configured key. Record the model, searches, cited value and any failure. The SDK test in CI uses mocked replies.
+
 - [ ] Sign in, create a workspace, link the CSV, and request a revenue update. Check the live search result, source location, and stored proposal. Test a missing metric and inspect any question or unsupported claim.
 - [ ] Remove the linked file and reopen the workspace. Check the tag and chat attachments. Sign out and verify a second account cannot read the first account's proposals or history.
