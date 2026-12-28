@@ -24,7 +24,7 @@ export class TableWithActions extends LitElement {
 
   @property({ attribute: false }) tableData!: Grid;
   @property({ attribute: false }) citations?: Map<string, number>;
-  @state() private expanded = false;
+  @property({ type: Boolean }) expanded = false;
   @state() private applying = false;
 
   render() {
@@ -87,12 +87,13 @@ export class TableWithActions extends LitElement {
   private renderCell({ value, oldValue, citation }: DisplayCell) {
     const ref = citation && this.citations?.get(citation);
     return html`<td class=${oldValue !== undefined ? "changed-cell" : ""}>
+      ${oldValue !== undefined && oldValue !== ""
+        ? html`<span class="previous-value">${oldValue}</span>
+            <span aria-hidden="true">→</span> `
+        : nothing}
       <span class="current-value">${value}</span>
-      ${ref ? html`<sup title=${citation}>[${ref}]</sup>` : nothing}
-      ${oldValue !== undefined
-        ? html`<div class="previous-value">
-            ${oldValue === "" ? "New" : oldValue}
-          </div>`
+      ${ref
+        ? html`<sup title=${citation} aria-label=${citation}>[${ref}]</sup>`
         : nothing}
     </td>`;
   }
