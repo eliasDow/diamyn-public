@@ -1,30 +1,22 @@
-import { styles } from "./InputWithTagPills.styles.js";
-
 import { LitElement, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { AttachedTag } from "../../types.js";
-import "../ui/TagModal.js";
+import type { Tag, File as WorkspaceFile } from "../../services/store.js";
+import { tagDate, newestTagsFirst } from "../../utils/tag-utils.js";
 
-interface TagItem {
-  id: string;
-  name: string;
-  fileIds: string[];
-  files?: any[];
-  content?: any[];
-  created?: string;
-  createdAt?: string;
-}
+import "../ui/TagModal.js";
+import { styles } from "./InputWithTagPills.styles.js";
 
 @customElement("diamyn-input-with-tag-pills")
 export class InputWithTagPills extends LitElement {
   @property({ type: String }) inputValue = "";
   @property({ type: Boolean }) isLoading = false;
   @property({ type: Array }) attachedTags: AttachedTag[] = [];
-  @property({ type: Array }) availableTags: TagItem[] = [];
-  @property({ type: Array }) allFiles: any[] = [];
+  @property({ type: Array }) availableTags: Tag[] = [];
+  @property({ type: Array }) allFiles: WorkspaceFile[] = [];
   @property({ type: String }) userWorkspaceId: string | null = null;
 
-  @state() private selectedTag: TagItem | null = null;
+  @state() private selectedTag: Tag | null = null;
   @state() private showTagModal = false;
   @state() private tagSearch = "";
   @state() private showAllTags = false;
@@ -64,7 +56,7 @@ export class InputWithTagPills extends LitElement {
     );
   }
 
-  private _attachTag(tag: TagItem) {
+  private _attachTag(tag: Tag) {
     this.dispatchEvent(
       new CustomEvent("attach-tag", {
         detail: tag,
@@ -98,56 +90,6 @@ export class InputWithTagPills extends LitElement {
     }
   }
 
-  private _getTagInfo(tagId: string) {
-    const fullTag = this.availableTags.find((t) => t.id === tagId);
-    if (!fullTag) return { fileCount: 0, shapeCount: 0, createdDate: null };
-
-    const fileCount = fullTag.fileIds?.length || 0;
-    const shapeCount = fullTag.content?.length || 0;
-    const createdDate = fullTag.created || fullTag.createdAt || null;
-
-    return { fileCount, shapeCount, createdDate };
-  }
-
-  private _formatDate(dateString: string | null) {
-    if (!dateString) return "Unknown date";
-
-    try {
-      const date = new Date(dateString);
-      const now = new Date();
-      const diffMs = now.getTime() - date.getTime();
-      const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-
-      if (diffDays === 0) {
-        return "Today";
-      } else if (diffDays === 1) {
-        return "Yesterday";
-      } else if (diffDays < 7) {
-        return `${diffDays} days ago`;
-      } else if (diffDays < 30) {
-        const weeks = Math.floor(diffDays / 7);
-        return `${weeks} week${weeks === 1 ? "" : "s"} ago`;
-      } else {
-        return date.toLocaleDateString("en-US", {
-          month: "short",
-          day: "numeric",
-          year:
-            date.getFullYear() !== now.getFullYear() ? "numeric" : undefined,
-        });
-      }
-    } catch (error) {
-      return "Invalid date";
-    }
-  }
-
-  private _sortTagsByDate(tags: TagItem[]) {
-    return [...tags].sort((a, b) => {
-      const dateA = new Date(a.created || a.createdAt || 0).getTime();
-      const dateB = new Date(b.created || b.createdAt || 0).getTime();
-      return dateB - dateA; // Newest first
-    });
-  }
-
   private _openFileDialog() {
     this.dispatchEvent(
       new CustomEvent("open-file-dialog", {
@@ -155,24 +97,6 @@ export class InputWithTagPills extends LitElement {
         composed: true,
       }),
     );
-  }
-
-  private _getFilteredTags() {
-    let filtered = this.availableTags.filter(
-      (tag) => !this.attachedTags.some((attached) => attached.id === tag.id),
-    );
-
-    // Apply search filter
-    if (this.tagSearch.trim()) {
-      filtered = filtered.filter((tag) =>
-        tag.name.toLowerCase().includes(this.tagSearch.toLowerCase()),
-      );
-    }
-
-    const sorted = this._sortTagsByDate(filtered);
-
-    // Limit to 6 unless showing all
-    return this.showAllTags ? sorted : sorted.slice(0, 6);
   }
 
   private _handleTagSearch(e: Event) {
@@ -188,7 +112,14 @@ export class InputWithTagPills extends LitElement {
   }
 
   render() {
-    const filteredTags = this._getFilteredTags();
+    const attached = new Set(this.attachedTags.map((tag) => tag.id));
+    const available = this.availableTags.filter((tag) => !attached.has(tag.id));
+    const search = this.tagSearch.trim().toLowerCase();
+    const matches = newestTagsFirst(
+      available.filter((tag) => tag.name.toLowerCase().includes(search)),
+    );
+    const filteredTags =
+      this.showAllTags || search ? matches : matches.slice(0, 6);
     const canSend =
       !this.isLoading && this.inputValue.trim() && this.attachedTags.length > 0;
     const hasTextButNoTags =
@@ -196,7 +127,6 @@ export class InputWithTagPills extends LitElement {
 
     return html`
       <div class="input-card">
-        <!-- Attached Tags (Always Visible) -->
         ${this.attachedTags.length > 0
           ? html`
               <div class="attached-tags">
@@ -240,91 +170,51 @@ export class InputWithTagPills extends LitElement {
               </div>
             `
           : ""}
-
-        <!-- Available Tags Section -->
-        ${this.availableTags.filter(
-          (tag) =>
-            !this.attachedTags.some((attached) => attached.id === tag.id),
-        ).length > 0
-          ? html`
-              <div class="tag-search-section">
-                <input
-                  class="tag-search-input"
-                  placeholder="Search tags..."
-                  .value=${this.tagSearch}
-                  @input=${this._handleTagSearch}
-                />
-
-                ${filteredTags.length > 0
-                  ? html`
-                      <div class="available-tags">
-                        ${filteredTags.map((tag) => {
-                          const { fileCount, createdDate } = this._getTagInfo(
-                            tag.id,
-                          );
-                          return html`
-                            <div
-                              class="available-tag-pill"
-                              @click=${() => this._attachTag(tag)}
-                              title="#${tag.name} - ${fileCount} files • ${this._formatDate(
-                                createdDate,
-                              )}"
-                            >
-                              <span class="available-tag-name"
-                                >#${tag.name}</span
-                              >
-                            </div>
-                          `;
-                        })}
-                      </div>
-
-                      ${!this.showAllTags &&
-                      !this.tagSearch.trim() &&
-                      this.availableTags.filter(
+        ${available.length
+          ? html` <div class="tag-search-section">
+              <input
+                class="tag-search-input"
+                aria-label="Search tags"
+                placeholder="Search tags…"
+                .value=${this.tagSearch}
+                @input=${this._handleTagSearch}
+              />
+              ${filteredTags.length
+                ? html`
+                    <div class="available-tags">
+                      ${filteredTags.map(
                         (tag) =>
-                          !this.attachedTags.some(
-                            (attached) => attached.id === tag.id,
-                          ),
-                      ).length > 6
-                        ? html`
-                            <button
-                              class="show-more-btn"
-                              @click=${this._toggleShowAllTags}
-                            >
-                              Show
-                              ${this.availableTags.filter(
-                                (tag) =>
-                                  !this.attachedTags.some(
-                                    (attached) => attached.id === tag.id,
-                                  ),
-                              ).length - 6}
-                              more tags
-                            </button>
-                          `
-                        : ""}
-                      ${this.showAllTags && !this.tagSearch.trim()
-                        ? html`
-                            <button
-                              class="show-more-btn"
-                              @click=${this._toggleShowAllTags}
-                            >
-                              Show less
-                            </button>
-                          `
-                        : ""}
-                    `
-                  : html`
-                      <div class="empty-state">
-                        ${this.tagSearch.trim()
-                          ? "No tags match your search"
-                          : "No available tags"}
-                      </div>
-                    `}
-              </div>
-            `
+                          html` <button
+                            class="available-tag-pill"
+                            @click=${() => this._attachTag(tag)}
+                            title=${[
+                              tag.name,
+                              `${tag.fileIds?.length ?? 0} files`,
+                              tagDate(tag),
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          >
+                            <span class="available-tag-name">#${tag.name}</span>
+                          </button>`,
+                      )}
+                    </div>
+                    ${!search && matches.length > 6
+                      ? html` <button
+                          class="show-more-btn"
+                          @click=${this._toggleShowAllTags}
+                        >
+                          ${this.showAllTags
+                            ? "Show less"
+                            : `Show ${matches.length - 6} more tags`}
+                        </button>`
+                      : ""}
+                  `
+                : html`<div class="empty-state">
+                    No tags match your search
+                  </div>`}
+            </div>`
           : ""}
-
-        <!-- Main Input -->
         <div class="input-wrapper">
           <textarea
             class="input-field"
@@ -374,7 +264,6 @@ export class InputWithTagPills extends LitElement {
           </div>
         </div>
 
-        <!-- Tag Requirement Notification -->
         ${hasTextButNoTags
           ? html`
               <div class="tag-requirement-notice">
@@ -399,7 +288,6 @@ export class InputWithTagPills extends LitElement {
           : ""}
       </div>
 
-      <!-- Tag Modal -->
       <diamyn-tag-modal
         .tag=${this.selectedTag}
         .files=${this.allFiles}

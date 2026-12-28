@@ -1,25 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FileUpload as FileUploadType } from "../../../types.js";
 import { ConversationsApi } from "../../api/conversations.js";
-import { MessageService } from "../MessageService.js";
+import * as messagesApi from "../messages.js";
 
-// Mock dependencies
 vi.mock("../../api/conversations.js", () => ({
   ConversationsApi: {
     addMessage: vi.fn(),
   },
 }));
 
-vi.mock("../../../components/ui/Toast.js", () => ({
-  showToast: vi.fn(),
-}));
-
-describe("MessageService", () => {
-  let messageService: MessageService;
-
+describe("conversation messages", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    messageService = MessageService.getInstance();
   });
 
   describe("createFileMessages", () => {
@@ -36,7 +28,7 @@ describe("MessageService", () => {
         },
       ];
 
-      const messages = messageService.createFileMessages(mockFiles);
+      const messages = messagesApi.createFileMessages(mockFiles);
 
       expect(messages).toHaveLength(1);
       expect(messages[0]).toMatchObject({
@@ -59,7 +51,7 @@ describe("MessageService", () => {
 
   describe("createTextMessage", () => {
     it("should create text message", () => {
-      const message = messageService.createTextMessage("Hello world");
+      const message = messagesApi.createTextMessage("Hello world");
 
       expect(message).toMatchObject({
         role: "user",
@@ -81,7 +73,7 @@ describe("MessageService", () => {
         },
       ];
 
-      const message = messageService.createTextMessage("Hello", attachedTags);
+      const message = messagesApi.createTextMessage("Hello", attachedTags);
 
       expect(message.attachedTags).toEqual(attachedTags);
     });
@@ -96,7 +88,7 @@ describe("MessageService", () => {
         role: "user",
       });
 
-      await messageService.sendTextMessage("conv-123", "Hello");
+      await messagesApi.sendTextMessage("conv-123", "Hello");
 
       expect(ConversationsApi.addMessage).toHaveBeenCalledWith(
         "conv-123",
@@ -113,7 +105,7 @@ describe("MessageService", () => {
       );
 
       await expect(
-        messageService.sendTextMessage("conv-123", "Hello"),
+        messagesApi.sendTextMessage("conv-123", "Hello"),
       ).rejects.toThrow("Failed to send message");
     });
   });
@@ -146,8 +138,7 @@ describe("MessageService", () => {
         },
       ];
 
-      const messages =
-        await messageService.transformLoadedMessages(apiMessages);
+      const messages = messagesApi.transformLoadedMessages(apiMessages);
 
       expect(messages).toHaveLength(2);
       expect(messages[0]).toMatchObject({
@@ -197,8 +188,7 @@ describe("MessageService", () => {
         },
       ];
 
-      const messages =
-        await messageService.transformLoadedMessages(apiMessages);
+      const messages = messagesApi.transformLoadedMessages(apiMessages);
 
       expect(messages[0]).toMatchObject({
         role: "user",

@@ -1,31 +1,36 @@
 import { LitElement, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { apiService } from "../../services/api-service.js";
-import { appStore } from "../../services/store.js";
+import {
+  appStore,
+  type Tag,
+  type File as WorkspaceFile,
+} from "../../services/store.js";
 import { powerPoint } from "../../services/powerpoint.js";
-import { generateSmartTagTitle } from "../../utils/tag-utils.js";
-import "../content/FileList";
-import "../ui/Spinner";
-import "../ui/TagModal";
-import "../ui/Toast";
+import {
+  generateSmartTagTitle,
+  tagDate,
+  newestTagsFirst,
+} from "../../utils/tag-utils.js";
+import "./FileList.js";
+import "../ui/Spinner.js";
+import "../ui/TagModal.js";
 import { styles } from "./ContentManager.styles.js";
 
 @customElement("diamyn-content-manager")
 export class ContentManager extends LitElement {
-  @property({ type: Array }) tags: any[] = [];
-  @property({ type: Array }) files: any[] = [];
+  @property({ type: Array }) tags: Tag[] = [];
+  @property({ type: Array }) files: WorkspaceFile[] = [];
   @property({ type: String }) userWorkspaceId = "";
-  @property({ type: String }) selectedTab = "content";
 
   @state() private isLoading = false;
   @state() private selectedFiles: string[] = [];
-  @state() private selectedTag: any = null;
+  @state() private selectedTag: Tag | null = null;
   @state() private showTagModal = false;
   @state() private deletingTagId: string | null = null;
   @state() private editingTagId: string | null = null;
   @state() private editTagName: string = "";
 
-  // Store subscription
   private unsubscribe?: () => void;
 
   connectedCallback() {
@@ -34,10 +39,9 @@ export class ContentManager extends LitElement {
       this.tags = state.tags;
       if (this.selectedTag)
         this.selectedTag =
-          state.tags.find((tag) => tag.id === this.selectedTag.id) ?? null;
+          state.tags.find((tag) => tag.id === this.selectedTag?.id) ?? null;
       this.files = state.files;
       this.userWorkspaceId = state.userWorkspaceId || "";
-      this.selectedTab = state.selectedTab;
       this.selectedFiles = state.selectedFiles;
       this.isLoading = state.isLoading;
       this.requestUpdate();
@@ -112,7 +116,7 @@ export class ContentManager extends LitElement {
                   </div>
                   <div class="section-content">
                     <div class="tags-grid">
-                      ${this._sortTagsByDate(this.tags).map(
+                      ${newestTagsFirst(this.tags).map(
                         (tag) => html`
                           <div
                             class="tag-card"
@@ -193,8 +197,7 @@ export class ContentManager extends LitElement {
                             </div>
                             <div class="tag-metadata">
                               ${this._formatFileCount(tag.fileIds?.length || 0)}
-                              •
-                              ${this._formatDate(tag.created || tag.createdAt)}
+                              • ${tagDate(tag)}
                             </div>
                           </div>
                         `,
@@ -215,7 +218,6 @@ export class ContentManager extends LitElement {
                       .selectedFiles=${this.selectedFiles}
                       .userWorkspaceId=${this.userWorkspaceId}
                       .loading=${this.isLoading}
-                      @show-toast=${this._handleShowToast}
                     ></diamyn-file-list>
                   </div>
                 </div>
@@ -232,19 +234,7 @@ export class ContentManager extends LitElement {
     `;
   }
 
-  _handleTagSuccess = (e: CustomEvent) => {
-    this._showToast(e.detail.message, "success");
-  };
-
-  _handleTagError = (e: CustomEvent) => {
-    this._showToast(e.detail.message, "error");
-  };
-
-  _handleShowToast = (e: CustomEvent) => {
-    this._showToast(e.detail.message, e.detail.type);
-  };
-
-  _openTagModal = (tag: any) => {
+  _openTagModal = (tag: Tag) => {
     this.selectedTag = tag;
     this.showTagModal = true;
   };
@@ -268,7 +258,7 @@ export class ContentManager extends LitElement {
     target.classList.remove("drag-over");
   };
 
-  _handleDrop = (e: DragEvent, tag: any) => {
+  _handleDrop = (e: DragEvent, tag: Tag) => {
     e.preventDefault();
     e.stopPropagation();
     const target = e.currentTarget as HTMLElement;
@@ -290,13 +280,12 @@ export class ContentManager extends LitElement {
     }
   };
 
-  _linkFilesToTag = async (fileIds: string[], tag: any) => {
+  _linkFilesToTag = async (fileIds: string[], tag: Tag) => {
     try {
       const fileCount = fileIds.length;
       const fileText = fileCount === 1 ? "file" : "files";
 
-      // Get slide information from tag name
-      const slideInfo = tag.name || "Unknown Tag";
+      const slideInfo = tag.name || "this tag";
 
       this._showToast(
         `Linking ${fileCount} ${fileText} to ${slideInfo}...`,
@@ -306,7 +295,7 @@ export class ContentManager extends LitElement {
       await apiService.linkFilesToTag(this.userWorkspaceId, tag.id, fileIds);
 
       this._showToast(
-        `Successfully linked ${fileCount} ${fileText} to ${slideInfo}`,
+        `Linked ${fileCount} ${fileText} to ${slideInfo}`,
         "success",
       );
     } catch (error) {
@@ -315,94 +304,13 @@ export class ContentManager extends LitElement {
     }
   };
 
-  _formatShapeTypes = (shapes: any[] = []) => {
-    if (!shapes || shapes.length === 0) return "No shapes";
-
-    const shapeTypes = shapes.reduce((acc: any, shape: any) => {
-      const type = shape.type || "unknown";
-      acc[type] = (acc[type] || 0) + 1;
-      return acc;
-    }, {});
-
-    const formatted = Object.entries(shapeTypes)
-      .map(([type, count]) => `${count} ${type}${count === 1 ? "" : "s"}`)
-      .slice(0, 2) // Show max 2 shape types
-      .join(", ");
-
-    const remaining = Object.keys(shapeTypes).length - 2;
-    return remaining > 0 ? `${formatted}, +${remaining} more` : formatted;
-  };
-
-  _formatContentTypes = (content: any[] = []) => {
-    if (!content || content.length === 0) return "No content";
-
-    const contentTypes = content.reduce((acc: any, item: any) => {
-      // Try to determine content type from the item structure
-      let type = "item";
-      if (item.shapeType === "table") type = "table";
-      if (item.shapeType === "text") type = "text";
-      if (item.name) type = "named item";
-
-      acc[type] = (acc[type] || 0) + 1;
-      return acc;
-    }, {});
-
-    const formatted = Object.entries(contentTypes)
-      .map(([type, count]) => `${count} ${type}${count === 1 ? "" : "s"}`)
-      .slice(0, 1) // Show max 1 content type for compact view
-      .join(", ");
-
-    const remaining = Object.keys(contentTypes).length - 1;
-    return remaining > 0 ? `${formatted}, +${remaining}` : formatted;
-  };
-
-  _formatDate = (dateString: string) => {
-    if (!dateString) return "";
-
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-
-    if (diffDays === 0) {
-      return date.toLocaleTimeString("en-US", {
-        hour: "numeric",
-        minute: "2-digit",
-        hour12: true,
-      });
-    } else if (diffDays === 1) {
-      return "Yesterday";
-    } else if (diffDays < 7) {
-      return `${diffDays}d ago`;
-    } else {
-      return date.toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-      });
-    }
-  };
-
-  _truncateTitle = (title: string) => {
-    if (!title) return "";
-    // Truncate to reasonable length for two-column layout
-    return title.length > 20 ? title.substring(0, 17) + "..." : title;
-  };
-
   _formatFileCount = (count: number) => {
     if (count === 0) return "No Files";
     if (count === 1) return "1 File";
     return `${count} Files`;
   };
 
-  _sortTagsByDate = (tags: any[]) => {
-    return [...tags].sort((a, b) => {
-      const dateA = new Date(a.created || a.createdAt || 0).getTime();
-      const dateB = new Date(b.created || b.createdAt || 0).getTime();
-      return dateB - dateA; // Newest first
-    });
-  };
-
-  _handleTagClick = (e: Event, tag: any) => {
+  _handleTagClick = (e: Event, tag: Tag) => {
     // Don't open modal if clicking delete button, edit button, edit form, or if currently editing
     const target = e.target as HTMLElement;
     if (
@@ -532,7 +440,7 @@ export class ContentManager extends LitElement {
 
       await apiService.createTag(userWorkspaceId, tagData);
 
-      this._showToast(`Successfully created tag "${tagData.name}"`, "success");
+      this._showToast(`Created tag "${tagData.name}"`, "success");
     } catch (error) {
       this._showToast(
         error instanceof Error ? error.message : "Could not tag the selection.",

@@ -14,7 +14,9 @@ export class Toast extends LitElement {
   static styles = styles;
 
   render() {
-    return html` <div class="toast ${this.type}">${this.message}</div> `;
+    return html`
+      <div role="status" class="toast ${this.type}">${this.message}</div>
+    `;
   }
 
   show(
@@ -26,9 +28,6 @@ export class Toast extends LitElement {
     this.type = type;
     this.duration = duration;
     this.visible = true;
-
-    // Force update to ensure the visible attribute is set
-    this.requestUpdate();
 
     if (this.hideTimeout) {
       clearTimeout(this.hideTimeout);
@@ -47,7 +46,6 @@ export class Toast extends LitElement {
   }
 }
 
-// Global toast instance
 let globalToast: Toast | null = null;
 
 export function showToast(
@@ -55,7 +53,7 @@ export function showToast(
   type: "info" | "success" | "error" = "info",
   duration = 3000,
 ) {
-  if (!globalToast) {
+  if (!globalToast?.isConnected) {
     globalToast = new Toast();
     document.body.appendChild(globalToast);
   }

@@ -7,13 +7,21 @@ import {
   type TagChatRequest,
 } from "../../services/api/tag-chat.js";
 import { SOURCE_EXTENSIONS } from "../../services/api/upload.js";
-import { MessageService } from "../../services/chat/MessageService.js";
+import {
+  createFileMessages,
+  createTextMessage,
+  sendTextMessage,
+  sendFileMessages,
+} from "../../services/chat/messages.js";
 import {
   buildRequest,
   citationNumbers,
   reviewData,
 } from "../../services/chat/proposal.js";
-import { ConversationService } from "../../services/conversation.service.js";
+import {
+  createConversation,
+  restoreConversationState,
+} from "../../services/conversation.service.js";
 import { DragDropService } from "../../services/drag-drop.service.js";
 import { NavigationService } from "../../services/navigation.service.js";
 import {
@@ -54,8 +62,6 @@ export class ChatInterface extends LitElement {
   private conversationId: string | null = null;
   private conversationTitle = "New Conversation";
   private navigationService = NavigationService.getInstance();
-  private messageService = MessageService.getInstance();
-  private conversationService = ConversationService.getInstance();
   private dragDropService?: DragDropService;
   private unsubscribe?: () => void;
   private pending?: AbortController;
@@ -156,7 +162,7 @@ export class ChatInterface extends LitElement {
     this.progress = "";
     this.retryRequest = undefined;
     try {
-      const state = await this.conversationService.restoreConversationState();
+      const state = await restoreConversationState();
       if (controller.signal.aborted) return;
       this.conversationId = state.conversationId;
       this.conversationTitle = state.conversationTitle;
@@ -377,7 +383,7 @@ export class ChatInterface extends LitElement {
         this.allFiles,
       );
       if (!this.conversationId) {
-        const conversation = await this.conversationService.createConversation(
+        const conversation = await createConversation(
           this.userWorkspaceId,
           (instruction || tags.map((tag) => tag.name).join(", ")).slice(0, 80),
         );
@@ -387,17 +393,14 @@ export class ChatInterface extends LitElement {
         setCurrentConversation(conversation.id, conversation.title);
       }
       const id = this.conversationId;
-      await this.messageService.sendFileMessages(id, files);
+      await sendFileMessages(id, files);
       if (controller.signal.aborted) return;
-      if (instruction)
-        await this.messageService.sendTextMessage(id, instruction, tags);
+      if (instruction) await sendTextMessage(id, instruction, tags);
       if (controller.signal.aborted) return;
       this.messages = [
         ...this.messages,
-        ...this.messageService.createFileMessages(files),
-        ...(instruction
-          ? [this.messageService.createTextMessage(instruction, tags)]
-          : []),
+        ...createFileMessages(files),
+        ...(instruction ? [createTextMessage(instruction, tags)] : []),
       ];
       this.inputValue = "";
       this.files = [];

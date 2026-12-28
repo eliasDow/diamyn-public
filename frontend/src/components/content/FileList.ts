@@ -371,7 +371,6 @@ export class FileList extends LitElement {
       try {
         this._showToast("Replacing file...", "info");
 
-        // Replace the file - the backend should handle updating any linked tags automatically
         await apiService.replaceFile(this.userWorkspaceId, replaceFileId, file);
 
         // Find all tags that were linked to this file to show user what was affected
@@ -400,7 +399,6 @@ export class FileList extends LitElement {
   }
 
   private _findTagsLinkedToFile(fileId: string) {
-    // Get tags from the store that have this file ID in their fileIds array
     const store = appStore.get();
     return store.tags.filter(
       (tag) => tag.fileIds && tag.fileIds.includes(fileId),
@@ -459,20 +457,8 @@ export class FileList extends LitElement {
       return;
     }
 
-    // Second click: actually delete
-    try {
-      await apiService.deleteFile(this.userWorkspaceId, fileId);
-      this.deletingFileId = null;
-      this._showToast("File deleted successfully", "success");
-      // Remove from selected files if it was selected
-      if (this.selectedFiles.includes(fileId)) {
-        setSelectedFiles(this.selectedFiles.filter((id) => id !== fileId));
-      }
-    } catch (error) {
-      console.error("Failed to delete file:", error);
-      this.deletingFileId = null;
-      this._showToast("Failed to delete file. Please try again.", "error");
-    }
+    this.deletingFileId = null;
+    await this._deleteFile(fileId);
   };
 
   private _onDragEnd = () => {

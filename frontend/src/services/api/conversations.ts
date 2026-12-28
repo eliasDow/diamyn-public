@@ -1,11 +1,24 @@
 import { ENDPOINTS } from "../../constants.js";
-import type { ChatMessage, TextRefinement } from "../../types.js";
+import type { AttachedTag, ChatMessage } from "../../types.js";
 import { ApiCore } from "./core.js";
 
+type Attachment = Omit<NonNullable<ChatMessage["fileInfo"]>, "extension">;
+
+export interface SavedMessage {
+  role: string;
+  content:
+    | string
+    | (Omit<ChatMessage["content"], "citations"> & {
+        citations?: Record<string, number> | null;
+      });
+  createdAt?: string | { seconds: number } | { _seconds: number };
+  attachments?: Array<
+    Partial<Attachment> & { filename?: string; url?: string }
+  >;
+  attachedTags?: AttachedTag[];
+}
+
 export class ConversationsApi {
-  /**
-   * Create conversation with authentication (standalone)
-   */
   static async createConversation(
     title: string,
   ): Promise<{ id: string; userId: string; title: string }> {
@@ -19,37 +32,22 @@ export class ConversationsApi {
     return response.json();
   }
 
-  /**
-   * Add message to conversation
-   */
   static async addMessage(
     conversationId: string,
-    content:
-      | string
-      | {
-          text: string;
-          citations?: Map<string, number> | null;
-          textRefinements?: TextRefinement[];
-          tagChatData?: import("../../types.js").TagChatSemanticData;
-        },
+    content: string | ChatMessage["content"],
     role: "user" | "assistant",
-    attachments: any[] = [],
-    attachedTags: import("../../types.js").AttachedTag[] = [],
-  ): Promise<ChatMessage> {
-    // Prepare content object for backend
-    let contentPayload: any;
-    if (typeof content === "string") {
-      contentPayload = { text: content };
-    } else {
-      contentPayload = {
-        text: content.text,
-        citations: content.citations
-          ? Object.fromEntries(content.citations)
-          : null,
-        textRefinements: content.textRefinements || null,
-        tagChatData: content.tagChatData || null,
-      };
-    }
+    attachments: Attachment[] = [],
+    attachedTags: AttachedTag[] = [],
+  ): Promise<SavedMessage> {
+    const contentPayload =
+      typeof content === "string"
+        ? { text: content }
+        : {
+            ...content,
+            citations: content.citations
+              ? Object.fromEntries(content.citations)
+              : null,
+          };
 
     const response = await ApiCore.authenticatedFetch(
       `${ENDPOINTS.CONVERSATIONS}/${conversationId}/messages`,
@@ -69,9 +67,6 @@ export class ConversationsApi {
     return response.json();
   }
 
-  /**
-   * Get conversations list with authentication
-   */
   static async getConversations(
     workspaceId: string,
     limit: number = 50,
@@ -93,12 +88,9 @@ export class ConversationsApi {
     return response.json();
   }
 
-  /**
-   * Get messages for a conversation
-   */
   static async getMessages(
     conversationId: string,
-  ): Promise<{ messages: any[] }> {
+  ): Promise<{ messages: SavedMessage[] }> {
     const response = await ApiCore.authenticatedFetch(
       `${ENDPOINTS.CONVERSATIONS}/${conversationId}/messages`,
       {

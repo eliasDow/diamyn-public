@@ -80,13 +80,26 @@ describe("API authentication", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("allows public requests without accessing authentication", async () => {
-    fetchMock.mockResolvedValue(new Response("{}"));
-    await ApiCore.baseFetch("/public");
-    expect(getIdToken).not.toHaveBeenCalled();
-    expect(
-      new Headers(fetchMock.mock.calls[0][1]?.headers).has("Authorization"),
-    ).toBe(false);
+  it("stops before sending a token for a signed-out account", async () => {
+    getIdToken.mockImplementationOnce(async () => {
+      auth.currentUser = null;
+      return "stale-token";
+    });
+    await expect(ApiCore.authenticatedFetch("/data")).rejects.toThrow(
+      "Authentication failed",
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("does not replay a failed write on a server error", async () => {
+    fetchMock.mockResolvedValue(new Response("{}", { status: 503 }));
+    await expect(
+      ApiCore.authenticatedFetch("/proposals", {
+        method: "POST",
+        maxRetries: 2,
+      }),
+    ).rejects.toThrow("Server error");
+    expect(fetchMock).toHaveBeenCalledOnce();
   });
 });
 
@@ -151,7 +164,7 @@ describe("transport lifecycle", () => {
       new Response('{"error":"Invalid table"}', { status: 422 }),
     );
     await expect(
-      ApiCore.baseFetch("/data", { maxRetries: 2 }),
+      ApiCore.authenticatedFetch("/data", { maxRetries: 2 }),
     ).rejects.toMatchObject({ cause: { status: 422 } });
     expect(fetchMock).toHaveBeenCalledOnce();
   });

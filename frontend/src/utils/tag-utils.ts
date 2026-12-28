@@ -1,3 +1,23 @@
+import type { Tag } from "../services/store.js";
+
+const created = (tag: Tag) => new Date(tag.createdAt || tag.created || 0);
+
+export function newestTagsFirst(tags: Tag[]) {
+  return [...tags].sort((a, b) => created(b).getTime() - created(a).getTime());
+}
+
+export function tagDate(tag: Tag) {
+  if (!tag.createdAt && !tag.created) return "";
+  const date = created(tag);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    year:
+      date.getFullYear() === new Date().getFullYear() ? undefined : "numeric",
+  });
+}
+
 export interface TagTitleData {
   slideMetadata: { slideIndex: number };
   shapes: ReadonlyArray<{

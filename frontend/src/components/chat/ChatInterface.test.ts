@@ -132,6 +132,30 @@ function send() {
 }
 
 describe("reviewing a proposal", () => {
+  it("offers every matching tag when a search returns more than six results", async () => {
+    setTags(
+      Array.from({ length: 8 }, (_, index) => ({
+        ...tag,
+        id: String(index),
+        name: `Report ${index}`,
+      })),
+    );
+    const buttons = () =>
+      input.shadowRoot!.querySelectorAll<HTMLButtonElement>(
+        ".available-tag-pill",
+      );
+    await vi.waitFor(() => expect(buttons()).toHaveLength(6));
+    const search =
+      input.shadowRoot!.querySelector<HTMLInputElement>(".tag-search-input")!;
+    search.value = "  repORT ";
+    search.dispatchEvent(new Event("input"));
+    await vi.waitFor(() => expect(buttons()).toHaveLength(8));
+    buttons()[7].click();
+    await vi.waitFor(() => expect(buttons()).toHaveLength(7));
+    expect(
+      input.shadowRoot!.querySelector(".attached-tag-name")?.textContent,
+    ).toContain("Report 7");
+  });
   it("keeps the source and original visible but applies only the new value to the tagged slide", async () => {
     send();
     await vi.waitFor(() => expect(saved).toHaveLength(2));
