@@ -347,56 +347,6 @@ namespace DiamynPowerPointAddIn.Services
             }
         }
 
-        public List<string> GetAvailableTableStyles()
-        {
-            var styles = new List<string>();
-
-            try
-            {
-                // Common PowerPoint table styles
-                styles.AddRange(new[]
-                {
-                    "TableStyleLight1", "TableStyleLight2", "TableStyleLight3", "TableStyleLight4",
-                    "TableStyleLight5", "TableStyleLight6", "TableStyleLight7", "TableStyleLight8",
-                    "TableStyleLight9", "TableStyleLight10", "TableStyleLight11", "TableStyleLight12",
-                    "TableStyleMedium1", "TableStyleMedium2", "TableStyleMedium3", "TableStyleMedium4",
-                    "TableStyleMedium5", "TableStyleMedium6", "TableStyleMedium7", "TableStyleMedium8",
-                    "TableStyleMedium9", "TableStyleMedium10", "TableStyleMedium11", "TableStyleMedium12",
-                    "TableStyleMedium13", "TableStyleMedium14", "TableStyleMedium15", "TableStyleMedium16",
-                    "TableStyleMedium17", "TableStyleMedium18", "TableStyleMedium19", "TableStyleMedium20",
-                    "TableStyleMedium21", "TableStyleMedium22", "TableStyleMedium23", "TableStyleMedium24",
-                    "TableStyleMedium25", "TableStyleMedium26", "TableStyleMedium27", "TableStyleMedium28",
-                    "TableStyleDark1", "TableStyleDark2", "TableStyleDark3", "TableStyleDark4",
-                    "TableStyleDark5", "TableStyleDark6", "TableStyleDark7", "TableStyleDark8",
-                    "TableStyleDark9", "TableStyleDark10", "TableStyleDark11"
-                });
-            }
-            catch (Exception ex)
-            {
-                _loggingService.LogError("Error getting table styles", ex);
-            }
-
-            return styles;
-        }
-
-        public object ApplyTableStyle(dynamic table, string styleName)
-        {
-            try
-            {
-                _loggingService.LogInformation($"Applying table style: {styleName}");
-
-                // This is a placeholder - actual implementation would use PowerPoint's table style system
-                // table.Style = powerPointApp.ActivePresentation.TableStyles[styleName];
-
-                return new { success = true, message = $"Table style {styleName} applied successfully" };
-            }
-            catch (Exception ex)
-            {
-                _loggingService.LogError("Error applying table style", ex);
-                return new { success = false, message = $"Error applying table style: {ex.Message}" };
-            }
-        }
-
         public object ExtractTableDataWithFormatting(dynamic table)
         {
             try
@@ -745,70 +695,6 @@ namespace DiamynPowerPointAddIn.Services
             };
         }
 
-        private Dictionary<int, object> PreserveRowFormatting(PowerPoint.Table table, IEnumerable<int> rowIndices)
-        {
-            var formatting = new Dictionary<int, object>();
-
-            try
-            {
-                foreach (var rowIndex in rowIndices)
-                {
-                    if (rowIndex >= table.Rows.Count) continue;
-
-                    var rowFormatting = new List<object>();
-                    for (int col = 1; col <= table.Columns.Count; col++)
-                    {
-                        try
-                        {
-                            var cell = table.Cell(rowIndex + 1, col);
-                            var cellShape = cell.Shape;
-
-                            rowFormatting.Add(new
-                            {
-                                columnIndex = col - 1,
-                                textFormatting = _formattingService.GetDetailedTextFormatting(cellShape.TextFrame.TextRange),
-                                cellBackground = _formattingService.GetShapeFillColor(cellShape),
-                                cellBorder = _formattingService.GetShapeLineColor(cellShape)
-                            });
-                        }
-                        catch
-                        {
-                            // Skip cells that can't be read
-                        }
-                    }
-                    formatting[rowIndex] = rowFormatting;
-                }
-            }
-            catch (Exception ex)
-            {
-                _loggingService.LogError("Error preserving row formatting", ex);
-            }
-
-            return formatting;
-        }
-
-        private void RestoreRowFormatting(PowerPoint.Table table, Dictionary<int, object> formatting)
-        {
-            try
-            {
-                foreach (var rowKvp in formatting)
-                {
-                    var rowIndex = rowKvp.Key;
-                    var rowFormatting = rowKvp.Value as List<object>;
-
-                    if (rowFormatting == null || rowIndex >= table.Rows.Count) continue;
-
-                    // Note: Actual formatting restoration would need FormattingService methods
-                    // This is a placeholder for the row-based formatting restoration logic
-                    _loggingService.LogInformation($"Restored formatting for row {rowIndex + 1}");
-                }
-            }
-            catch (Exception ex)
-            {
-                _loggingService.LogError("Error restoring row formatting", ex);
-            }
-        }
-
         private List<Dictionary<int, string>> GroupConsecutiveCells(Dictionary<int, string> rowData, int maxColumns)
         {
             var batches = new List<Dictionary<int, string>>();
@@ -845,46 +731,6 @@ namespace DiamynPowerPointAddIn.Services
             }
 
             return batches;
-        }
-
-        private bool TryRangeUpdate(PowerPoint.Table table, int rowIndex, Dictionary<int, string> cellBatch, ref int updatedCells, ref int skippedCells)
-        {
-            try
-            {
-                // PowerPoint doesn't have a direct \"update range\" method like Excel
-                // But we can optimize by reducing the number of TextFrame accesses
-                var batchUpdated = 0;
-                var batchSkipped = 0;
-
-                foreach (var cellKvp in cellBatch.OrderBy(x => x.Key))
-                {
-                    var colIndex = cellKvp.Key;
-                    var newValue = cellKvp.Value?.Trim() ?? "";
-
-                    var cell = table.Cell(rowIndex + 1, colIndex + 1);
-                    var textRange = cell.Shape.TextFrame.TextRange;
-                    var currentValue = textRange.Text?.Trim() ?? "";
-
-                    if (currentValue != newValue)
-                    {
-                        textRange.Text = newValue;
-                        batchUpdated++;
-                    }
-                    else
-                    {
-                        batchSkipped++;
-                    }
-                }
-
-                updatedCells += batchUpdated;
-                skippedCells += batchSkipped;
-                return true;
-            }
-            catch (Exception ex)
-            {
-                _loggingService.LogError("Error in range update", ex);
-                return false;
-            }
         }
 
         private void ResizeTableIfNeeded(PowerPoint.Table table, int newRows, int newCols)

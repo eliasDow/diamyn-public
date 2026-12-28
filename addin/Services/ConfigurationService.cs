@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using System.Collections.Generic;
-using System.Reflection;
 using Newtonsoft.Json;
 
 namespace DiamynPowerPointAddIn.Services
@@ -120,10 +119,6 @@ namespace DiamynPowerPointAddIn.Services
 
         private void LoadDefaultConfiguration()
         {
-            // Set default configuration values
-            _configuration["BackendUrl"] = "http://localhost:8080";
-            _configuration["BackendUsername"] = "";
-            _configuration["BackendPassword"] = "";
             _configuration["LogLevel"] = "Information";
             _configuration["EnableDebugLogging"] = false;
             _configuration["WebView2UserDataFolder"] = "DiamynWebView2";
@@ -133,11 +128,6 @@ namespace DiamynPowerPointAddIn.Services
             _configuration["MaxLogFileSizeMB"] = 10;
             _configuration["LogRetentionDays"] = 7;
 
-            // DevServerUrl: Check MSBuild property first, then environment variable, then default
-            string devServerUrl = GetMSBuildProperty("DevServerUrl") ??
-                                 Environment.GetEnvironmentVariable("DIAMYN_APP_URL") ??
-                                 "http://localhost:3000";
-            _configuration["DevServerUrl"] = devServerUrl;
         }
 
         private void LoadConfiguration()
@@ -168,43 +158,6 @@ namespace DiamynPowerPointAddIn.Services
                 // If loading fails, continue with default configuration
                 System.Diagnostics.Debug.WriteLine($"Failed to load configuration: {ex.Message}");
             }
-        }
-
-        private string GetMSBuildProperty(string propertyName)
-        {
-            try
-            {
-                // Check if the property was embedded as a resource during build
-                var assembly = Assembly.GetExecutingAssembly();
-                var resourceName = $"{assembly.GetName().Name}.BuildProperties.txt";
-
-                using (var stream = assembly.GetManifestResourceStream(resourceName))
-                {
-                    if (stream != null)
-                    {
-                        using (var reader = new StreamReader(stream))
-                        {
-                            var content = reader.ReadToEnd();
-                            var lines = content.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
-
-                            foreach (var line in lines)
-                            {
-                                var parts = line.Split('=');
-                                if (parts.Length == 2 && parts[0].Trim() == propertyName)
-                                {
-                                    return parts[1].Trim();
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Failed to read MSBuild property {propertyName}: {ex.Message}");
-            }
-
-            return null;
         }
     }
 }

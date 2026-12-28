@@ -7,12 +7,11 @@ using System.Threading.Tasks;
 using System.Threading;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using System.Drawing; // Added for Font and Point
+using System.Drawing;
 using System.Diagnostics;
 using DiamynPowerPointAddIn.Services;
-using System.Collections.Generic; // Added for List
-using System.Linq; // Added for OrderBy
-using System.Data.OleDb; // Added for Windows Search
+using System.Collections.Generic;
+using System.Linq;
 
 namespace DiamynPowerPointAddIn
 {
@@ -590,10 +589,6 @@ namespace DiamynPowerPointAddIn
                     case "ACCEPT_CHART_UPDATE":
                         LogMessage("Handling ACCEPT_CHART_UPDATE");
                         await HandleAcceptChartUpdate(message["data"]);
-                        break;
-                    case "SEARCH_AND_READ_LOCAL_FILE":
-                        LogMessage("Handling SEARCH_AND_READ_LOCAL_FILE");
-                        await HandleSearchAndReadLocalFile(message["data"]);
                         break;
                     default:
                         LogMessage($"Unknown message type: {messageType}");
@@ -1253,241 +1248,6 @@ namespace DiamynPowerPointAddIn
             }
         }
 
-        private async Task HandleSearchAndReadLocalFile(JToken data)
-        {
-            LogMessage("HandleSearchAndReadLocalFile started");
-            try
-            {
-                var fileName = data["fileName"]?.ToString();
-                var fileExtension = data["fileExtension"]?.ToString();
-
-                if (string.IsNullOrEmpty(fileName))
-                {
-                    await SendMessageToWeb(new { type = "ERROR", message = "fileName is required" });
-                    return;
-                }
-
-                LogMessage($"Searching for local file using Windows Search: {fileName}");
-
-                string foundFilePath = null;
-                var allMatchingFiles = new List<string>();
-
-                // Use Windows Search to find the file
-                try
-                {
-                    allMatchingFiles = SearchFileUsingWindowsSearch(fileName);
-                    LogMessage($"Windows Search found {allMatchingFiles.Count} match(es)");
-                }
-                catch (Exception ex)
-                {
-                    LogMessage($"Windows Search failed: {ex.Message}, falling back to directory search");
-                    // Fall back to directory search if Windows Search fails
-                    allMatchingFiles = FallbackDirectorySearch(fileName);
-                }
-
-                // Select the best match (most recently modified)
-                if (allMatchingFiles.Count > 0)
-                {
-                    foundFilePath = allMatchingFiles
-                        .OrderByDescending(f => {
-                            try { return new FileInfo(f).LastWriteTimeUtc; }
-                            catch { return DateTime.MinValue; }
-                        })
-                        .First();
-                    LogMessage($"Selected file: {foundFilePath} (from {allMatchingFiles.Count} matches)");
-                }
-
-                if (foundFilePath == null)
-                {
-                    LogMessage($"File not found anywhere: {fileName}");
-                    await SendMessageToWeb(new {
-                        type = "LOCAL_FILE_RESULT",
-                        data = new {
-                            success = false,
-                            found = false,
-                            fileName = fileName,
-                            message = $"File '{fileName}' not found on this computer",
-                            searchedDirectories = new List<string> { "Windows Search Index" }
-                        }
-                    });
-                    return;
-                }
-
-                // Read the file
-                var fileInfo = new FileInfo(foundFilePath);
-                var fileBytes = File.ReadAllBytes(foundFilePath);
-                var base64Content = Convert.ToBase64String(fileBytes);
-
-                LogMessage($"Successfully read file: {foundFilePath} ({fileInfo.Length} bytes)");
-
-                await SendMessageToWeb(new {
-                    type = "LOCAL_FILE_RESULT",
-                    data = new {
-                        success = true,
-                        found = true,
-                        fileName = fileInfo.Name,
-                        filePath = foundFilePath,
-                        fileSize = fileInfo.Length,
-                        lastModified = fileInfo.LastWriteTimeUtc.ToString("o"),
-                        contentBase64 = base64Content,
-                        mimeType = GetMimeType(fileInfo.Extension)
-                    }
-                });
-            }
-            catch (Exception ex)
-            {
-                LogMessage($"Error searching/reading local file: {ex.Message}");
-                LogMessage($"Stack trace: {ex.StackTrace}");
-                await SendMessageToWeb(new { type = "ERROR", message = SanitizeErrorMessage("searching/reading local file", ex) });
-            }
-        }
-
-        /// <summary>
-        /// Uses Windows Search (indexing service) to find files by name.
-        /// This is much faster than manual directory traversal.
-        /// </summary>
-        private List<string> SearchFileUsingWindowsSearch(string fileName)
-        {
-            var results = new List<string>();
-
-            // Use Windows Search OLE DB provider
-            var connectionString = "Provider=Search.CollatorDSO;Extended Properties='Application=Windows'";
-
-            // Escape single quotes in filename for SQL query
-            var escapedFileName = fileName.Replace("'", "''");
-
-            // Query the Windows Search index for files with this exact name
-            var query = $"SELECT System.ItemPathDisplay FROM SystemIndex WHERE System.FileName = '{escapedFileName}'";
-
-            LogMessage($"Windows Search query: {query}");
-
-            using (var connection = new OleDbConnection(connectionString))
-            {
-                connection.Open();
-                using (var command = new OleDbCommand(query, connection))
-                {
-                    command.CommandTimeout = 30; // 30 second timeout
-                    using (var reader = command.ExecuteReader())
-                    {
-                        while (reader.Read())
-                        {
-                            var path = reader.GetString(0);
-                            if (!string.IsNullOrEmpty(path) && File.Exists(path))
-                            {
-                                results.Add(path);
-                                LogMessage($"Windows Search found: {path}");
-                            }
-                        }
-                    }
-                }
-            }
-
-            return results;
-        }
-
-        /// <summary>
-        /// Fallback directory search when Windows Search is unavailable.
-        /// </summary>
-        private List<string> FallbackDirectorySearch(string fileName)
-        {
-            var results = new List<string>();
-            var searchDirectories = new List<string>
-            {
-                Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-                Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"),
-            };
-
-            // Add OneDrive folders
-            var userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            if (!string.IsNullOrEmpty(userProfile) && Directory.Exists(userProfile))
-            {
-                try
-                {
-                    var oneDriveFolders = Directory.GetDirectories(userProfile, "OneDrive*");
-                    searchDirectories.AddRange(oneDriveFolders);
-                }
-                catch { }
-            }
-
-            foreach (var baseDir in searchDirectories)
-            {
-                if (string.IsNullOrEmpty(baseDir) || !Directory.Exists(baseDir))
-                    continue;
-
-                try
-                {
-                    var matchingFiles = SearchForFileRecursive(baseDir, fileName, 5);
-                    results.AddRange(matchingFiles);
-                }
-                catch { }
-            }
-
-            return results;
-        }
-
-        /// <summary>
-        /// Recursively searches for a file by name in the given directory.
-        /// </summary>
-        private List<string> SearchForFileRecursive(string directory, string fileName, int maxDepth, int currentDepth = 0)
-        {
-            var results = new List<string>();
-
-            if (currentDepth > maxDepth)
-                return results;
-
-            try
-            {
-                // Check for exact match in current directory
-                var files = Directory.GetFiles(directory, fileName, SearchOption.TopDirectoryOnly);
-                results.AddRange(files);
-
-                // Search subdirectories
-                if (currentDepth < maxDepth)
-                {
-                    foreach (var subDir in Directory.GetDirectories(directory))
-                    {
-                        try
-                        {
-                            var dirInfo = new DirectoryInfo(subDir);
-                            if ((dirInfo.Attributes & FileAttributes.System) == FileAttributes.System ||
-                                (dirInfo.Attributes & FileAttributes.Hidden) == FileAttributes.Hidden)
-                            {
-                                continue;
-                            }
-                            results.AddRange(SearchForFileRecursive(subDir, fileName, maxDepth, currentDepth + 1));
-                        }
-                        catch { }
-                    }
-                }
-            }
-            catch { }
-
-            return results;
-        }
-
-        /// <summary>
-        /// Gets the MIME type for a file extension.
-        /// </summary>
-        private string GetMimeType(string extension)
-        {
-            switch (extension.ToLowerInvariant())
-            {
-                case ".pdf": return "application/pdf";
-                case ".doc": return "application/msword";
-                case ".docx": return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-                case ".xls": return "application/vnd.ms-excel";
-                case ".xlsx": return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-                case ".ppt": return "application/vnd.ms-powerpoint";
-                case ".pptx": return "application/vnd.openxmlformats-officedocument.presentationml.presentation";
-                case ".csv": return "text/csv";
-                case ".txt": return "text/plain";
-                case ".json": return "application/json";
-                case ".xml": return "application/xml";
-                default: return "application/octet-stream";
-            }
-        }
-
         private Task SendMessageToWeb(object message)
         {
             var envelope = JObject.FromObject(message);
@@ -1495,14 +1255,8 @@ namespace DiamynPowerPointAddIn
                 envelope["requestId"] = _bridgeRequestId.Value;
             var json = envelope.ToString(Formatting.None);
             LogMessage($"Sending WebView2 response: {envelope["type"]}");
-            // webView.CoreWebView2.PostWebMessageAsJson(json); // TODO: Utilize this and account for the new architecture in frontend
             webView.CoreWebView2.PostWebMessageAsString(json);
             return Task.CompletedTask;
-        }
-
-        public async Task SendMessageToWebPublic(object message)
-        {
-            await SendMessageToWeb(message);
         }
 
         /// <summary>

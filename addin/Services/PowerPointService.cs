@@ -8,10 +8,6 @@ using Newtonsoft.Json.Linq;
 
 namespace DiamynPowerPointAddIn.Services
 {
-    /// <summary>
-    /// New PowerPointService that uses the service architecture
-    /// This replaces the monolithic PowerPointService.cs with a clean, maintainable approach
-    /// </summary>
     public class PowerPointService : IDisposable
     {
         private readonly IPowerPointInteropService _powerPointInteropService;
@@ -36,7 +32,6 @@ namespace DiamynPowerPointAddIn.Services
             _loggingService = loggingService ?? throw new ArgumentNullException(nameof(loggingService));
             _configurationService = configurationService ?? throw new ArgumentNullException(nameof(configurationService));
 
-            _loggingService.LogInformation("PowerPointService initialized with NEW SERVICE ARCHITECTURE - V2");
         }
 
         #region Public API Methods (Maintains compatibility with existing code)
@@ -68,7 +63,6 @@ namespace DiamynPowerPointAddIn.Services
 
         public object UpdateExistingTable(JToken tableData, JToken updateConfig)
         {
-            _loggingService.LogInformation("NEW PowerPointService.UpdateExistingTable called - V2");
             return _tableService.UpdateExistingTable(tableData, updateConfig);
         }
 
@@ -161,16 +155,6 @@ namespace DiamynPowerPointAddIn.Services
                 _loggingService.LogError("Error updating text shape", ex);
                 return new { success = false, message = $"Error updating text shape: {ex.Message}" };
             }
-        }
-
-        public List<string> GetAvailableTableStyles()
-        {
-            return _tableService.GetAvailableTableStyles();
-        }
-
-        public object ApplyTableStyle(PowerPoint.Table table, string styleName)
-        {
-            return _tableService.ApplyTableStyle(table, styleName);
         }
 
         public object EditCurrentSlide(string editType, string content, bool preserveFormatting = true)
@@ -409,187 +393,6 @@ namespace DiamynPowerPointAddIn.Services
             {
                 _loggingService.LogError("Error modifying table", ex);
                 return new { success = false, message = $"Error modifying table: {ex.Message}" };
-            }
-        }
-
-        private object InsertTextAtSelection(PowerPoint.Selection selection, string content)
-        {
-            try
-            {
-                if (selection.Type == PowerPoint.PpSelectionType.ppSelectionText)
-                {
-                    selection.TextRange.Text = content;
-                    return new { success = true, message = "Text inserted at selection", selectionType = "text" };
-                }
-                else if (selection.Type == PowerPoint.PpSelectionType.ppSelectionShapes)
-                {
-                    // Insert text in the first text shape found
-                    foreach (PowerPoint.Shape shape in selection.ShapeRange)
-                    {
-                        if (shape.HasTextFrame == MsoTriState.msoTrue)
-                        {
-                            shape.TextFrame.TextRange.Text = content;
-                            return new { success = true, message = "Text inserted in selected shape", shapeId = shape.Id };
-                        }
-                    }
-                    return new { success = false, message = "No text shapes found in selection" };
-                }
-                else
-                {
-                    // No selection - create new text box at center of slide
-                    var slide = _powerPointInteropService.CurrentSlide;
-                    var textBox = slide.Shapes.AddTextbox(
-                        MsoTextOrientation.msoTextOrientationHorizontal,
-                        200, 200, 400, 100);
-                    textBox.TextFrame.TextRange.Text = content;
-                    return new { success = true, message = "New text box created", shapeId = textBox.Id };
-                }
-            }
-            catch (Exception ex)
-            {
-                _loggingService.LogError("Error inserting text", ex);
-                return new { success = false, message = $"Error inserting text: {ex.Message}" };
-            }
-        }
-
-        private object InsertTableAtSelection(PowerPoint.Selection selection, string content)
-        {
-            try
-            {
-                // Parse content as TSV or CSV
-                var lines = content.Split('\n').Where(line => !string.IsNullOrWhiteSpace(line)).ToArray();
-                if (lines.Length == 0) return new { success = false, message = "No table data provided" };
-
-                var rows = lines.Select(line => line.Split('\t', ',')).ToArray();
-                var maxCols = rows.Max(row => row.Length);
-
-                var slide = _powerPointInteropService.CurrentSlide;
-                var tableShape = slide.Shapes.AddTable(lines.Length, maxCols, 100, 100, 500, 300);
-                var table = tableShape.Table;
-
-                // Use batched updates for better performance
-                const int BATCH_SIZE = 10; // Process 10 rows at a time
-                var updatedCells = 0;
-
-                for (int batchStart = 0; batchStart < lines.Length; batchStart += BATCH_SIZE)
-                {
-                    var batchEnd = Math.Min(batchStart + BATCH_SIZE, lines.Length);
-
-                    // Fill batch of rows
-                    for (int i = batchStart; i < batchEnd; i++)
-                    {
-                        for (int j = 0; j < Math.Min(rows[i].Length, maxCols); j++)
-                        {
-                            try
-                            {
-                                table.Cell(i + 1, j + 1).Shape.TextFrame.TextRange.Text = rows[i][j].Trim();
-                                updatedCells++;
-                            }
-                            catch { }
-                        }
-                    }
-
-                    // Small delay between batches to prevent COM overload
-                    if (batchEnd < lines.Length)
-                    {
-                        System.Threading.Thread.Sleep(1);
-                    }
-                }
-
-                _loggingService.LogInformation($"Table inserted with {updatedCells} cells populated using batched approach");
-                return new { success = true, message = $"Table inserted with {updatedCells} cells", shapeId = tableShape.Id, rows = lines.Length, columns = maxCols };
-            }
-            catch (Exception ex)
-            {
-                _loggingService.LogError("Error inserting table", ex);
-                return new { success = false, message = $"Error inserting table: {ex.Message}" };
-            }
-        }
-
-        private object InsertTextWithFormatting(PowerPoint.Selection selection, string content, object formatContext)
-        {
-            try
-            {
-                var insertResult = InsertTextAtSelection(selection, content);
-                // Use dynamic casting instead of reflection
-                dynamic dynamicResult = insertResult;
-                if (dynamicResult == null || !dynamicResult.success)
-                {
-                    return insertResult;
-                }
-
-                // Get the inserted text range
-                PowerPoint.TextRange insertedRange = null;
-
-                if (selection.Type == PowerPoint.PpSelectionType.ppSelectionText)
-                {
-                    insertedRange = selection.TextRange;
-                }
-                else if (selection.Type == PowerPoint.PpSelectionType.ppSelectionShapes)
-                {
-                    foreach (PowerPoint.Shape shape in selection.ShapeRange)
-                    {
-                        if (shape.HasTextFrame == MsoTriState.msoTrue)
-                        {
-                            insertedRange = shape.TextFrame.TextRange;
-                            break;
-                        }
-                    }
-                }
-
-                if (insertedRange != null)
-                {
-                    _formattingService.ApplyFormattingToTextRange(insertedRange, formatContext, content);
-                }
-
-                return new
-                {
-                    success = true,
-                    message = "Text inserted with formatting preserved",
-                    formattingApplied = true
-                };
-            }
-            catch (Exception ex)
-            {
-                _loggingService.LogError("Error inserting text with formatting", ex);
-                return new
-                {
-                    success = false,
-                    message = $"Error inserting text with formatting: {ex.Message}"
-                };
-            }
-        }
-
-        private object InsertTableWithFormatting(PowerPoint.Selection selection, string content, object formatContext)
-        {
-            try
-            {
-                var insertResult = InsertTableAtSelection(selection, content);
-                // Use dynamic casting instead of reflection
-                dynamic dynamicResult = insertResult;
-                if (dynamicResult == null || !dynamicResult.success)
-                {
-                    return insertResult;
-                }
-
-                // TODO: Apply table formatting based on formatContext
-                // This would involve applying cell-by-cell formatting from the original table
-
-                return new
-                {
-                    success = true,
-                    message = "Table inserted with formatting preserved",
-                    formattingApplied = true
-                };
-            }
-            catch (Exception ex)
-            {
-                _loggingService.LogError("Error inserting table with formatting", ex);
-                return new
-                {
-                    success = false,
-                    message = $"Error inserting table with formatting: {ex.Message}"
-                };
             }
         }
 

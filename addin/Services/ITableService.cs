@@ -29,20 +29,6 @@ namespace DiamynPowerPointAddIn.Services
         object UpdateExistingTable(JToken tableData, JToken updateConfig);
 
         /// <summary>
-        /// Gets available table styles
-        /// </summary>
-        /// <returns>List of available styles</returns>
-        List<string> GetAvailableTableStyles();
-
-        /// <summary>
-        /// Applies a table style to a table
-        /// </summary>
-        /// <param name="table">PowerPoint table</param>
-        /// <param name="styleName">Style name to apply</param>
-        /// <returns>Style application result</returns>
-        object ApplyTableStyle(dynamic table, string styleName);
-
-        /// <summary>
         /// Extracts table data with formatting
         /// </summary>
         /// <param name="table">PowerPoint table</param>
